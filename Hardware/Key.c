@@ -38,11 +38,11 @@ uint8_t Key_Check(uint8_t KeyIdx, uint8_t Flag)
     if (KeyIdx >= KEY_COUNT)
         return 0;
 
-    if (Key[KeyIdx].Key_Flag & Flag)
+    if (Key[KeyIdx].KeyFlag & Flag)
     {
         result = 1;
         if (Flag != KEY_HOLD)
-            Key[KeyIdx].Key_Flag &= (uint8_t)~Flag;
+            Key[KeyIdx].KeyFlag &= (uint8_t)~Flag;
     }
     return result;
 }
@@ -52,7 +52,7 @@ void Key_Clear(void)
 
     for (uint8_t i = 0; i < KEY_COUNT; i++)
     {
-        Key[i].Key_Flag   = 0;
+        Key[i].KeyFlag   = 0;
         Key[i].CurrState  = KEY_RELEASE;
         Key[i].KeyState   = 0;
         Key[i].KeyTime    = 0;
@@ -84,63 +84,63 @@ void Key_Tick(void)
                     if (Key[i].CurrState == KEY_PRESSED)
                     {
                         Key[i].KeyTime = KEY_TIME_LONG;
-                        Key[i].Key_Flag |= KEY_HOLD;
-                        Key[i].Key_Flag |= KEY_DOWN;
+                        Key[i].KeyFlag |= KEY_HOLD;
+                        Key[i].KeyFlag |= KEY_DOWN;
                         Key[i].KeyState = 1;
                     }
                     else
-                        Key[i].Key_Flag &= ~KEY_HOLD;
+                        Key[i].KeyFlag &= ~KEY_HOLD;
                     break;
                 case 1:
                     if (Key[i].CurrState == KEY_RELEASE)
                     {
                         Key[i].KeyTime = KEY_TIME_DOUBLE;
-                        Key[i].Key_Flag &= ~KEY_HOLD;
-                        Key[i].Key_Flag |= KEY_UP;
+                        Key[i].KeyFlag &= ~KEY_HOLD;
+                        Key[i].KeyFlag |= KEY_UP;
                         Key[i].KeyState = 2;
                     }
                     else if (Key[i].KeyTime == 0)
                     {
                         Key[i].KeyTime = KEY_TIME_REPEAT;
-                        Key[i].Key_Flag |= KEY_LONG;
+                        Key[i].KeyFlag |= KEY_LONG;
                         Key[i].KeyState = 4;
                     }
                     break;
                 case 2:
                     if (Key[i].CurrState == KEY_PRESSED)
                     {
-                        Key[i].Key_Flag |= KEY_HOLD;
-                        Key[i].Key_Flag |= KEY_DOWN;
-                        Key[i].Key_Flag |= KEY_DOUBLE;
+                        Key[i].KeyFlag |= KEY_HOLD;
+                        Key[i].KeyFlag |= KEY_DOWN;
+                        Key[i].KeyFlag |= KEY_DOUBLE;
                         Key[i].KeyState = 3;
                     }
                     else if (Key[i].KeyTime == 0)
                     {
-                        Key[i].Key_Flag &= ~KEY_HOLD;
-                        Key[i].Key_Flag |= KEY_SINGLE;
+                        Key[i].KeyFlag &= ~KEY_HOLD;
+                        Key[i].KeyFlag |= KEY_SINGLE;
                         Key[i].KeyState = 0;
                     }
                     break;
                 case 3:
                     if (Key[i].CurrState == KEY_RELEASE)
                     {
-                        Key[i].Key_Flag &= ~KEY_HOLD;
-                        Key[i].Key_Flag |= KEY_UP;
+                        Key[i].KeyFlag &= ~KEY_HOLD;
+                        Key[i].KeyFlag |= KEY_UP;
                         Key[i].KeyState = 0;
                     }
                     break;
                 case 4:
                     if (Key[i].CurrState == KEY_RELEASE)
                     {
-                        Key[i].Key_Flag &= ~KEY_HOLD;
-                        Key[i].Key_Flag |= KEY_UP;
+                        Key[i].KeyFlag &= ~KEY_HOLD;
+                        Key[i].KeyFlag |= KEY_UP;
                         Key[i].KeyState = 0;
                         Key[i].Acc = 0;
                     }
                     else if (Key[i].KeyTime == 0)
                     {
                         Key[i].KeyTime = KEY_TIME_REPEAT - Key[i].Acc * KEY_SCAN_TIME;
-                        Key[i].Key_Flag |= KEY_REPEAT;
+                        Key[i].KeyFlag |= KEY_REPEAT;
                         Key[i].Acc++;
                         Key[i].Acc %= 4;
                     }

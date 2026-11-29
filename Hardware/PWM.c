@@ -45,6 +45,11 @@ void PWM_Init(void)
     TIM_OC3Init(PWM_TIM, &TIM_OCInitStructure);                                                 // 初始化W相主输出和互补输出
     TIM_CtrlPWMOutputs(PWM_TIM, DISABLE);                                                       // 保持MOE关闭，防止初始化完成后立即驱动功率管
 
+    TIM_OCInitStructure.TIM_Pulse = TIM_TimeBaseInitStructure.TIM_Period - 840;                 // 设置CH4比较值，决定ADC触发点位置
+    TIM_OCInitStructure.TIM_OutputState = TIM_OutputState_Disable;                              // 关闭CH4引脚输出，CH4仅作内部触发使用
+    TIM_OC4Init(PWM_TIM, &TIM_OCInitStructure);                                                 // 初始化CH4比较通道，复用上述PWM2模式等配置
+    TIM_SelectOutputTrigger(PWM_TIM, TIM_TRGOSource_OC4Ref);                                    // 选择OC4REF作为TRGO触发源，用于触发ADC注入转换
+
     TIM_OC1PreloadConfig(PWM_TIM, TIM_OCPreload_Enable);                                        // CCR1先写入影子寄存器，在更新事件时统一生效
     TIM_OC2PreloadConfig(PWM_TIM, TIM_OCPreload_Enable);                                        // CCR2同步更新，避免三相占空比更新时间不同
     TIM_OC3PreloadConfig(PWM_TIM, TIM_OCPreload_Enable);                                        // CCR3同步更新，避免输出产生瞬时跳变

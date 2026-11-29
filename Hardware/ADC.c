@@ -19,6 +19,7 @@ static const ADC_GPIO ADC_GPIO_List[ADC_CHANNEL_COUNT] =
 };
 
 static volatile uint16_t AD_Value[ADC_CHANNEL_COUNT];
+static volatile ADC_CURRENT_SAMPLE AD_CurrentSample;
 
 static void AD_DMAInit(void)
 {
@@ -26,17 +27,17 @@ static void AD_DMAInit(void)
 
     DMA_InitTypeDef DMA_InitStructure;
     DMA_StructInit(&DMA_InitStructure);
-    DMA_InitStructure.DMA_Channel = DMA_Channel_0;                                      // DMA2Êı¾İÁ÷0µÄÇëÇóÍ¨µÀÑ¡Ôñ,´Ë´¦ÎªÍ¨µÀ0
-    DMA_InitStructure.DMA_PeripheralBaseAddr = (uint32_t)&ADC_USED -> DR;               // ÍâÉèÕ¾µã»ùµØÖ·(32Î»µØÖ·),Ö¸ÏòADCÊı¾İ¼Ä´æÆ÷
-    DMA_InitStructure.DMA_PeripheralDataSize = DMA_PeripheralDataSize_HalfWord;         // ÍâÉèÕ¾µãÊı¾İ¿í¶È,µ±Ç°ÒÔ°ë×Ö(16Î»)½øĞĞ´«Êä
-    DMA_InitStructure.DMA_PeripheralInc = DMA_PeripheralInc_Disable;                    // ÍâÉèÕ¾µãµØÖ·ÊÇ·ñ×ÔÔö,´Ë´¦²»×ÔÔö,Ê¼ÖÕ¶ÁÈ¡ADCÊı¾İ¼Ä´æÆ÷
-    DMA_InitStructure.DMA_Memory0BaseAddr  = (uint32_t)AD_Value;                        // ´æ´¢Æ÷0Õ¾µã»ùµØÖ·,Ö¸ÏòADC²ÉÑù»º³åÇø
-    DMA_InitStructure.DMA_MemoryDataSize = DMA_MemoryDataSize_HalfWord;                 // ´æ´¢Æ÷Õ¾µãÊı¾İ¿í¶È,µ±Ç°ÒÔ°ë×Ö(16Î»)½øĞĞ´«Êä
-    DMA_InitStructure.DMA_MemoryInc = DMA_MemoryInc_Enable;                             // ´æ´¢Æ÷Õ¾µãµØÖ·ÊÇ·ñ×ÔÔö,´Ë´¦Ê¹ÓÃµØÖ·×ÔÔö
-    DMA_InitStructure.DMA_DIR = DMA_DIR_PeripheralToMemory;                             // Ö¸¶¨´«Êä·½Ïò,´Ë´¦ÓÉÍâÉè´«Êäµ½´æ´¢Æ÷
-    DMA_InitStructure.DMA_BufferSize = ADC_CHANNEL_COUNT;                               // ´«ÊäÊı¾İµ¥ÔªÊıÁ¿,´Ë´¦ÎªADCÍ¨µÀÊı(µ¥Î»Îª°ë×Ö)
-    DMA_InitStructure.DMA_Mode = DMA_Mode_Circular;                                     // ´«ÊäÄ£Ê½,´Ë´¦ÎªÑ­»·Ä£Ê½,°áÍêÒ»×éºó´Ó»º³åÇø¿ªÍ·ÖØĞÂĞ´Èë
-    DMA_InitStructure.DMA_Priority = DMA_Priority_High;                                 // DMAÊı¾İÁ÷Èí¼şÓÅÏÈ¼¶,´Ë´¦Îª¸ßÓÅÏÈ¼¶
+    DMA_InitStructure.DMA_Channel = DMA_Channel_0;                                      // DMA2æ•°æ®æµ0çš„è¯·æ±‚é€šé“é€‰æ‹©,æ­¤å¤„ä¸ºé€šé“0
+    DMA_InitStructure.DMA_PeripheralBaseAddr = (uint32_t)&ADC_USED -> DR;               // å¤–è®¾ç«™ç‚¹åŸºåœ°å€(32ä½åœ°å€),æŒ‡å‘ADCæ•°æ®å¯„å­˜å™¨
+    DMA_InitStructure.DMA_PeripheralDataSize = DMA_PeripheralDataSize_HalfWord;         // å¤–è®¾ç«™ç‚¹æ•°æ®å®½åº¦,å½“å‰ä»¥åŠå­—(16ä½)è¿›è¡Œä¼ è¾“
+    DMA_InitStructure.DMA_PeripheralInc = DMA_PeripheralInc_Disable;                    // å¤–è®¾ç«™ç‚¹åœ°å€æ˜¯å¦è‡ªå¢,æ­¤å¤„ä¸è‡ªå¢,å§‹ç»ˆè¯»å–ADCæ•°æ®å¯„å­˜å™¨
+    DMA_InitStructure.DMA_Memory0BaseAddr  = (uint32_t)AD_Value;                        // å­˜å‚¨å™¨0ç«™ç‚¹åŸºåœ°å€,æŒ‡å‘ADCé‡‡æ ·ç¼“å†²åŒº
+    DMA_InitStructure.DMA_MemoryDataSize = DMA_MemoryDataSize_HalfWord;                 // å­˜å‚¨å™¨ç«™ç‚¹æ•°æ®å®½åº¦,å½“å‰ä»¥åŠå­—(16ä½)è¿›è¡Œä¼ è¾“
+    DMA_InitStructure.DMA_MemoryInc = DMA_MemoryInc_Enable;                             // å­˜å‚¨å™¨ç«™ç‚¹åœ°å€æ˜¯å¦è‡ªå¢,æ­¤å¤„ä½¿ç”¨åœ°å€è‡ªå¢
+    DMA_InitStructure.DMA_DIR = DMA_DIR_PeripheralToMemory;                             // æŒ‡å®šä¼ è¾“æ–¹å‘,æ­¤å¤„ç”±å¤–è®¾ä¼ è¾“åˆ°å­˜å‚¨å™¨
+    DMA_InitStructure.DMA_BufferSize = ADC_CHANNEL_COUNT;                               // ä¼ è¾“æ•°æ®å•å…ƒæ•°é‡,æ­¤å¤„ä¸ºADCé€šé“æ•°(å•ä½ä¸ºåŠå­—)
+    DMA_InitStructure.DMA_Mode = DMA_Mode_Circular;                                     // ä¼ è¾“æ¨¡å¼,æ­¤å¤„ä¸ºå¾ªç¯æ¨¡å¼,æ¬å®Œä¸€ç»„åä»ç¼“å†²åŒºå¼€å¤´é‡æ–°å†™å…¥
+    DMA_InitStructure.DMA_Priority = DMA_Priority_High;                                 // DMAæ•°æ®æµè½¯ä»¶ä¼˜å…ˆçº§,æ­¤å¤„ä¸ºé«˜ä¼˜å…ˆçº§
 
     DMA_Init(DMA2_Stream0, &DMA_InitStructure);
     DMA_Cmd(DMA2_Stream0, ENABLE);
@@ -61,28 +62,40 @@ void AD_Init(void)
     }
 
     ADC_CommonInitTypeDef ADC_CommonInitStructure;
-    ADC_CommonInitStructure.ADC_Mode = ADC_Mode_Independent;                        	// ¶ÀÁ¢Ä£Ê½
-    ADC_CommonInitStructure.ADC_Prescaler = ADC_Prescaler_Div4;                     	// 4·ÖÆµ
-    ADC_CommonInitStructure.ADC_DMAAccessMode = ADC_DMAAccessMode_Disabled;         	// ½ûÓÃ¶àADCÄ£Ê½µÄDMA·ÃÎÊ,²»Ó°ÏìADC1¶ÀÁ¢Ä£Ê½µÄDMAÇëÇó
-    ADC_CommonInitStructure.ADC_TwoSamplingDelay = ADC_TwoSamplingDelay_5Cycles;    	// 5¸ö²ÉÑùÑÓ³Ù
+    ADC_CommonInitStructure.ADC_Mode = ADC_Mode_Independent;                        	// ç‹¬ç«‹æ¨¡å¼
+    ADC_CommonInitStructure.ADC_Prescaler = ADC_Prescaler_Div4;                     	// 4åˆ†é¢‘
+    ADC_CommonInitStructure.ADC_DMAAccessMode = ADC_DMAAccessMode_Disabled;         	// ç¦ç”¨å¤šADCæ¨¡å¼çš„DMAè®¿é—®,ä¸å½±å“ADC1ç‹¬ç«‹æ¨¡å¼çš„DMAè¯·æ±‚
+    ADC_CommonInitStructure.ADC_TwoSamplingDelay = ADC_TwoSamplingDelay_5Cycles;    	// 5ä¸ªé‡‡æ ·å»¶è¿Ÿ
     ADC_CommonInit(&ADC_CommonInitStructure);
 
     ADC_InitTypeDef ADC_InitStructure;
-    ADC_InitStructure.ADC_Resolution = ADC_Resolution_12b;                          	// 12Î»·Ö±æÂÊ
-    ADC_InitStructure.ADC_ScanConvMode = ENABLE;                                    	// ÆôÓÃÉ¨Ãè×ª»»Ä£Ê½
-    ADC_InitStructure.ADC_ContinuousConvMode = ENABLE;                             	// ÆôÓÃÁ¬Ğø×ª»»Ä£Ê½
-    ADC_InitStructure.ADC_ExternalTrigConvEdge = ADC_ExternalTrigConvEdge_None;     	// ÎŞÍâ²¿´¥·¢×ª»»
-    ADC_InitStructure.ADC_ExternalTrigConv = ADC_ExternalTrigConv_T1_CC1;           	// Ñ¡ÔñTIM1_CC1×÷ÎªÍâ²¿´¥·¢Ô´,´¥·¢±ßÑØÎªNoneÊ±²»ÉúĞ§
-    ADC_InitStructure.ADC_DataAlign = ADC_DataAlign_Right;                          	// ÓÒ¶ÔÆëÊı¾İ
-    ADC_InitStructure.ADC_NbrOfConversion = ADC_CHANNEL_COUNT;                      	// ¹æÔò×é×ª»»Í¨µÀÊıÁ¿
+    ADC_InitStructure.ADC_Resolution = ADC_Resolution_12b;                          	// 12ä½åˆ†è¾¨ç‡
+    ADC_InitStructure.ADC_ScanConvMode = ENABLE;                                    	// å¯ç”¨æ‰«æè½¬æ¢æ¨¡å¼
+    ADC_InitStructure.ADC_ContinuousConvMode = ENABLE;                             	    // å¯ç”¨è¿ç»­è½¬æ¢æ¨¡å¼
+    ADC_InitStructure.ADC_ExternalTrigConvEdge = ADC_ExternalTrigConvEdge_None;     	// æ— å¤–éƒ¨è§¦å‘è½¬æ¢
+    ADC_InitStructure.ADC_ExternalTrigConv = ADC_ExternalTrigConv_T1_CC1;           	// é€‰æ‹©TIM1_CC1ä½œä¸ºå¤–éƒ¨è§¦å‘æº,è§¦å‘è¾¹æ²¿ä¸ºNoneæ—¶ä¸ç”Ÿæ•ˆ
+    ADC_InitStructure.ADC_DataAlign = ADC_DataAlign_Right;                          	// å³å¯¹é½æ•°æ®
+    ADC_InitStructure.ADC_NbrOfConversion = ADC_CHANNEL_COUNT;                      	// è§„åˆ™ç»„è½¬æ¢é€šé“æ•°é‡
     AD_DMAInit();
     ADC_Init(ADC_USED, &ADC_InitStructure);
 
-    ADC_RegularChannelConfig(ADC_USED, ADC_IU_CHANNEL, 1, ADC_SampleTime_84Cycles); 	// ÅäÖÃI_UÎª¹æÔò×éµÚ1Î»,²ÉÑùÊ±¼äÎª84¸öÖÜÆÚ
-    ADC_RegularChannelConfig(ADC_USED, ADC_TEMP_CHANNEL, 2, ADC_SampleTime_84Cycles); 	// ÅäÖÃTempÎª¹æÔò×éµÚ2Î»,²ÉÑùÊ±¼äÎª84¸öÖÜÆÚ
-    ADC_RegularChannelConfig(ADC_USED, ADC_UBUS_CHANNEL, 3, ADC_SampleTime_84Cycles); 	// ÅäÖÃUbusÎª¹æÔò×éµÚ3Î»,²ÉÑùÊ±¼äÎª84¸öÖÜÆÚ
-    ADC_RegularChannelConfig(ADC_USED, ADC_IW_CHANNEL, 4, ADC_SampleTime_84Cycles); 	// ÅäÖÃI_WÎª¹æÔò×éµÚ4Î»,²ÉÑùÊ±¼äÎª84¸öÖÜÆÚ
-    ADC_RegularChannelConfig(ADC_USED, ADC_POT_CHANNEL, 5, ADC_SampleTime_84Cycles); 	// ÅäÖÃPOTÎª¹æÔò×éµÚ5Î»,²ÉÑùÊ±¼äÎª84¸öÖÜÆÚ
+    ADC_RegularChannelConfig(ADC_USED, ADC_IU_CHANNEL, 1, ADC_SampleTime_84Cycles); 	// é…ç½®I_Uä¸ºè§„åˆ™ç»„ç¬¬1ä½,é‡‡æ ·æ—¶é—´ä¸º84ä¸ªå‘¨æœŸ
+    ADC_RegularChannelConfig(ADC_USED, ADC_TEMP_CHANNEL, 2, ADC_SampleTime_84Cycles); 	// é…ç½®Tempä¸ºè§„åˆ™ç»„ç¬¬2ä½,é‡‡æ ·æ—¶é—´ä¸º84ä¸ªå‘¨æœŸ
+    ADC_RegularChannelConfig(ADC_USED, ADC_UBUS_CHANNEL, 3, ADC_SampleTime_84Cycles); 	// é…ç½®Ubusä¸ºè§„åˆ™ç»„ç¬¬3ä½,é‡‡æ ·æ—¶é—´ä¸º84ä¸ªå‘¨æœŸ
+    ADC_RegularChannelConfig(ADC_USED, ADC_IW_CHANNEL, 4, ADC_SampleTime_84Cycles); 	// é…ç½®I_Wä¸ºè§„åˆ™ç»„ç¬¬4ä½,é‡‡æ ·æ—¶é—´ä¸º84ä¸ªå‘¨æœŸ
+    ADC_RegularChannelConfig(ADC_USED, ADC_POT_CHANNEL, 5, ADC_SampleTime_84Cycles); 	// é…ç½®POTä¸ºè§„åˆ™ç»„ç¬¬5ä½,é‡‡æ ·æ—¶é—´ä¸º84ä¸ªå‘¨æœŸ
+
+    ADC_InjectedSequencerLengthConfig(ADC_USED, 2);                                     // æ³¨å…¥åºåˆ—é•¿åº¦ = 2,å³æ¯æ¬¡è§¦å‘è½¬æ¢ 2 ä¸ªé€šé“
+    ADC_InjectedChannelConfig(ADC_USED, ADC_IU_CHANNEL, 1, ADC_SampleTime_84Cycles);    // æ³¨å…¥ç¬¬1ä½:Uç›¸ç”µæµ(é€šé“15)
+    ADC_InjectedChannelConfig(ADC_USED, ADC_IW_CHANNEL, 2, ADC_SampleTime_84Cycles);    // æ³¨å…¥ç¬¬2ä½:Wç›¸ç”µæµ(é€šé“9)
+    ADC_ExternalTrigInjectedConvConfig(ADC_USED, ADC_ExternalTrigInjecConv_T1_TRGO);    // æ³¨å…¥è½¬æ¢å¤–éƒ¨è§¦å‘æºé€‰TIM1çš„TRGO(ç”±PWMçš„CH4/OC4REFäº§ç”Ÿ)
+
+    ADC_ClearITPendingBit(ADC_USED, ADC_IT_JEOC);                                       // æ¸…JEOCæŒ‚èµ·æ ‡å¿—,é¿å…ä½¿èƒ½å‰è¯¯è§¦å‘
+    NVIC_ClearPendingIRQ(ADC_IRQn);                                                     // æ¸…NVICæŒ‚èµ·
+    NVIC_SetPriority(ADC_IRQn, 0);                                                      // è®¾ä¸ºæœ€é«˜ä¼˜å…ˆçº§(ç›¸ç”µæµé‡‡æ ·æ—¶åˆ»å†³å®šæ¢ç›¸ç²¾åº¦)
+    ADC_ITConfig(ADC_USED, ADC_IT_JEOC, ENABLE);                                        // ä½¿èƒ½æ³¨å…¥è½¬æ¢å®Œæˆä¸­æ–­
+    NVIC_EnableIRQ(ADC_IRQn);                                                           // æ‰“å¼€NVICä¸­çš„ADCä¸­æ–­
+    ADC_ExternalTrigInjectedConvEdgeConfig(ADC_USED, ADC_ExternalTrigInjecConvEdge_Rising);  // æ³¨å…¥è§¦å‘ç”¨ä¸Šå‡æ²¿
 
     ADC_DMACmd(ADC_USED, ENABLE);
     ADC_DMARequestAfterLastTransferCmd(ADC_USED, ENABLE);
@@ -97,4 +110,26 @@ int16_t AD_GetValue(ADC_CHANNEL_ID channel)
         return -1;
 
     return (uint16_t)AD_Value[channel];
+}
+
+ADC_CURRENT_SAMPLE AD_GetCurrentSample(void)
+{
+    const uint32_t primask = __get_PRIMASK();                                           // ä¿å­˜å½“å‰PRIMASKä¸­æ–­å±è”½çŠ¶æ€
+
+    __disable_irq();                                                                    // å…³ä¸­æ–­,ä¿è¯ä¸‹é¢çš„ç»“æ„ä½“æ‹·è´ä¸è¢«ISRæ‰“æ–­
+    const ADC_CURRENT_SAMPLE sample = AD_CurrentSample;                                 // æ•´ä½“æ‹·è´ä¸€ä»½ä¸€è‡´çš„é‡‡æ ·å¿«ç…§
+    __set_PRIMASK(primask);                                                             // æ¢å¤è°ƒç”¨å‰çš„ä¸­æ–­çŠ¶æ€
+
+    return sample;
+}
+
+void ADC_IRQHandler(void)
+{
+    if (ADC_GetITStatus(ADC_USED, ADC_IT_JEOC) == RESET)
+        return;
+
+    ADC_ClearITPendingBit(ADC_USED, ADC_IT_JEOC);                                       // æ¸…JEOCæŒ‚èµ·æ ‡å¿—,é¿å…ä¸­æ–­åå¤è§¦å‘
+    AD_CurrentSample.raw_u = ADC_GetInjectedConversionValue(ADC_USED, ADC_InjectedChannel_1);  // è¯»å–æ³¨å…¥é€šé“1:Uç›¸ç”µæµåŸå§‹å€¼
+    AD_CurrentSample.raw_w = ADC_GetInjectedConversionValue(ADC_USED, ADC_InjectedChannel_2);  // è¯»å–æ³¨å…¥é€šé“2:Wç›¸ç”µæµåŸå§‹å€¼
+    AD_CurrentSample.sequence++;                                                        // é‡‡æ ·åºå·è‡ªå¢,ç”¨äºæ£€æµ‹æ–°æ ·æœ¬
 }

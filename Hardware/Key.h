@@ -31,7 +31,7 @@ typedef enum
 
 typedef struct
 {
-    volatile uint8_t Key_Flag;                  	    //按键标志位
+    volatile uint8_t KeyFlag;                  	        //按键标志位
     uint8_t CurrState;                 				    //当前引脚状态
     uint8_t KeyState;                  				    //按键状态机状态
     uint16_t KeyTime;                  				    //按键计时

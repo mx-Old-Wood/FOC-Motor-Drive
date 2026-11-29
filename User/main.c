@@ -19,27 +19,39 @@ static const uint16_t pwm_test_compare[] =
 };
 */
 
-PID_Pos pi_id = {.p = 1.0f, .i = 0.05f, .d = 0.0f, .set = 0.0f, .actual = 0.25f, .point_limits = 10.0f};
-PID_Pos pi_iq = {.p = 1.0f, .i = 0.05f, .d = 0.0f, .set = 0.5f, .actual = 0.125f, .point_limits = 10.0f};
-const float sim_ts = 0.0001f;
-const float sim_r = 1.0f;
-const float sim_l = 0.01f;
-uint16_t test_step = 0;
-
 int main(void)
 {
 	Delay_Init(168);		//初始化延时函数（F407主频168MHz）
 	VOFA_Init(115200);		//初始化VOFA串口通信（波特率115200）
 	LED_Init();				//初始化LED
-	//PWM_Init();				//初始化PWM
 	AD_Init();				//初始化ADC
     Encoder_Init();
+	PWM_Init();				//初始化PWM
+
+	Delay_ms(20);
+
+	const uint32_t sample_count = 256;
+	int32_t sum_u = 0;
+	int32_t sum_w = 0;
+	const float sensitivity = 0.044f;
+	const float amp_per_count = (3.3f / 4096.0f) / sensitivity;
 
 	float data[14] = {0};
 	uint32_t tick = 0;
 
-	IPark voltage = {0};
-	SVPWM modulation = {0};
+	for (uint32_t i = 0; i < sample_count; i++)
+	{
+		const ADC_CURRENT_SAMPLE sample = AD_GetCurrentSample();
+		sum_u += sample.raw_u;
+		sum_w += sample.raw_w;
+		Delay_ms(1);
+	}
+
+	const float offset_u = (float)sum_u / (float)sample_count;
+	const float offset_w = (float)sum_w / (float)sample_count;
+	const uint16_t encoder_zero = Encoder_GetCount();
+	const uint32_t counts_per_rev = 4096;
+	const uint32_t pole_pairs = 10;
 
 	/*
 	PWM_SetCompareAll(PWM_TIM_PERIOD / 2);
@@ -51,36 +63,41 @@ int main(void)
 	while(1)
 	{
 		VOFA_Process();//处理VOFA串口接收数据
-		pi_id.set = 0.25f;
-		pi_iq.set = (test_step < 200) ? 0.5f : -0.5f;
-		const float id_feedback = pi_id.actual;
-		const float iq_feedback = pi_iq.actual;
-		PID_Position(&pi_id);
-		PID_Position(&pi_iq);
 
-		voltage.Ds = pi_id.out;
-		voltage.Qs = pi_iq.out;
-		voltage.Theta = 0;
-		IParkCale(&voltage);
+		const ADC_CURRENT_SAMPLE sample = AD_GetCurrentSample();
+		const float raw_u = (float)sample.raw_u;
+		const float raw_w = (float)sample.raw_w;
+		const float current_u = (raw_u - offset_u) * amp_per_count;
+		const float current_w = (raw_w - offset_w) * amp_per_count;
+		const uint16_t relative_count = (uint16_t)(Encoder_GetCount() - encoder_zero);
+		const uint32_t electrical_count = ((uint32_t)relative_count * pole_pairs) % counts_per_rev;
 
-		modulation.Ualpha = voltage.Alpha;
-		modulation.Ubeta = voltage.Beta;
-		const int valid = SvpwmCale(&modulation, 12.0f);
+		Clarke phase = {0};
+		phase.Iu = current_u;
+		phase.Iw = current_w;
+		phase.Iv = -phase.Iu - phase.Iw;
+		ClarkeCale(&phase);
 
-		if (valid)
-		{
-			const float duty_mean = (modulation.Ta + modulation.Tb + modulation.Tc) / 3.0f;
-			const float vd_applied = 12 * (modulation.Ta - duty_mean);
-			const float vq_applied = 12 * (modulation.Tb - modulation.Tc) * 0.577350269f;
-			pi_id.actual = id_feedback + (sim_ts / sim_l) * (vd_applied - sim_r * id_feedback);
-			pi_iq.actual = iq_feedback + (sim_ts / sim_l) * (vq_applied - sim_r * iq_feedback);
-		}
+		Park dq = {0};
+		dq.Alpha = phase.Alpha;
+		dq.Beta = phase.Beta;
+		dq.Theta = (float)electrical_count * (6.283185307f / (float)counts_per_rev);
+		ParkCale(&dq);
 
-		const int32_t count = (int32_t)Encoder_GetCount;
-
-		data[0] = (float)count;
-		data[1] = (float)(count - 32768);
-		VOFA(data, 2);
+        data[0] = raw_u;
+        data[1] = raw_w;
+        data[2] = offset_u;
+		data[3] = offset_w;
+		data[4] = raw_u - offset_u;
+		data[5] = raw_w - offset_w;
+		data[6] = current_u;
+		data[7] = current_w;
+		data[8]  = phase.Iv; // V相重构电流，A
+		data[9]  = dq.Ds;    // Id，A
+		data[10] = dq.Qs;    // Iq，A
+		data[11] = dq.Theta; // 测试电角度，rad
+		VOFA(data, 12);
+		Delay_ms(20);
 
         // data[0] = pi_id.set;
         // data[1] = id_feedback;
@@ -92,26 +109,26 @@ int main(void)
 		// data[7] = (float)test_step * sim_ts;
 		// VOFA(data, 8);
 
-		++test_step;
+		// if (tick % 10U == 0U)
+		// {
+		// 	const uint16_t count = Encoder_GetCount();
+		// 	const uint16_t delta = (uint16_t)(count - encoder_test_zero);
+		// 	const int32_t signed_delta = (delta < 32768U) ? (int32_t)delta : (int32_t)delta - 65536;
+		// 	const int32_t relative = encoder_direction * signed_delta;
+		// 	int32_t mechanical_count = relative % counts_per_rev;
 
-		if (tick % 100 == 0) //每隔一段时间发送一次数据
-		{
-//			data[0] = (float)TIM1 -> CNT;							// 当前计数值
-//			data[1] = (float)TIM1 -> ARR;							// 自动重装载值
-//			data[2] = (float)TIM1 -> CCR1;							// 通道1比较值
-//			data[3] = (float)TIM1 -> CCR2;							// 通道2比较值
-//			data[4] = (float)TIM1 -> CCR3;							// 通道3比较值
-//			data[5] = (TIM1 -> CR1 & TIM_CR1_CEN) ? 1.0f : 0.0f;	// 定时器使能
-//			data[6] = (TIM1 -> BDTR & TIM_BDTR_MOE) ? 1.0f : 0.0f;	// 主输出使能
-//			data[7] = (float)(TIM1 -> BDTR & 0xFF);					// 死区发生器DTG配置值
-//			data[8] = (float)TIM1 -> CCER;							// 通道1、2、3使能
-//			data[9] = (float)AD_GetValue(POT);
-//			data[10] = (float)AD_GetValue(I_W);
-//			data[11] = (float)AD_GetValue(Ubus);
-//			data[12] = (float)AD_GetValue(Temp);
-//			data[13] = (float)AD_GetValue(I_U);
-//			VOFA(data, 14);//发送数据
-		}
+		// 	if (mechanical_count < 0)
+		// 		mechanical_count += counts_per_rev;
+
+		// 	const int32_t electrical_count = (mechanical_count * pole_pairs_test) % counts_per_rev;
+		// 	const float degrees_per_count = 360.0f / (float)counts_per_rev;
+
+		// 	data[0] = (float)count;
+		// 	data[1] = (float)relative;
+		// 	data[2] = (float)mechanical_count * degrees_per_count;
+		// 	data[3] = (float)electrical_count * degrees_per_count;
+		// 	VOFA(data, 4);
+		// }
 		/*
 		if (tick % 2000 == 0 && tick != 0)
 		{

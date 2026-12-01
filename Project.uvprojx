@@ -929,6 +929,16 @@
               <FileType>5</FileType>
               <FilePath>.\Hardware\Encoder.h</FilePath>
             </File>
+            <File>
+              <FileName>Power.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Hardware\Power.c</FilePath>
+            </File>
+            <File>
+              <FileName>Power.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\Hardware\Power.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

@@ -2,24 +2,9 @@
 #include "Delay.h"
 #include "ADC.h"
 
-typedef struct
-{
-    uint32_t GPIO_RCC;
-    GPIO_TypeDef *GPIO_Port;
-    uint32_t GPIO_Pin;
-} ADC_GPIO;
-
-static const ADC_GPIO ADC_GPIO_List[ADC_CHANNEL_COUNT] =
-    {
-        [I_U] = {RCC_AHB1Periph_GPIOC, GPIOC, GPIO_Pin_5},
-        [Temp] = {RCC_AHB1Periph_GPIOC, GPIOC, GPIO_Pin_4},
-        [Ubus] = {RCC_AHB1Periph_GPIOC, GPIOC, GPIO_Pin_0},
-        [I_W] = {RCC_AHB1Periph_GPIOB, GPIOB, GPIO_Pin_1},
-        [POT] = {RCC_AHB1Periph_GPIOA, GPIOA, GPIO_Pin_4},
-};
-
 static volatile uint16_t AD_Value[ADC_CHANNEL_COUNT];
 static volatile ADC_CURRENT_SAMPLE AD_CurrentSample;
+static ADC_CURRENT_CALLBACK volatile current_callback;
 
 static void AD_DMAInit(void)
 {
@@ -123,6 +108,12 @@ ADC_CURRENT_SAMPLE AD_GetCurrentSample(void)
     return sample;
 }
 
+void AD_SetCurrentCallback(ADC_CURRENT_CALLBACK callback)
+{
+    __DMB();
+    current_callback = callback;
+}
+
 void ADC_IRQHandler(void)
 {
     if (ADC_GetITStatus(ADC_USED, ADC_IT_JEOC) == RESET)
@@ -132,4 +123,11 @@ void ADC_IRQHandler(void)
     AD_CurrentSample.raw_u = ADC_GetInjectedConversionValue(ADC_USED, ADC_InjectedChannel_1);  // 读取注入通道1:U相电流原始值
     AD_CurrentSample.raw_w = ADC_GetInjectedConversionValue(ADC_USED, ADC_InjectedChannel_2);  // 读取注入通道2:W相电流原始值
     AD_CurrentSample.sequence++;                                                        // 采样序号自增,用于检测新样本
+
+    const ADC_CURRENT_CALLBACK callback = current_callback;
+    if (callback != 0)
+    {
+        const ADC_CURRENT_SAMPLE sample = AD_CurrentSample;
+        callback(&sample);
+    }
 }

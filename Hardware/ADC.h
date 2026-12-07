@@ -35,7 +35,7 @@ typedef struct
 } ADC_GPIO;
 
 static const ADC_GPIO ADC_GPIO_List[ADC_CHANNEL_COUNT] =
-    {
+{
         [I_U] = {RCC_AHB1Periph_GPIOC, GPIOC, GPIO_Pin_5},
         [Temp] = {RCC_AHB1Periph_GPIOC, GPIOC, GPIO_Pin_4},
         [Ubus] = {RCC_AHB1Periph_GPIOC, GPIOC, GPIO_Pin_0},

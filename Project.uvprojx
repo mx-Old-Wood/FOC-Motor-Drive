@@ -964,6 +964,16 @@
               <FileType>5</FileType>
               <FilePath>.\MotorFoc\PID.h</FilePath>
             </File>
+            <File>
+              <FileName>FocControl.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\MotorFoc\FocControl.c</FilePath>
+            </File>
+            <File>
+              <FileName>FocControl.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\MotorFoc\FocControl.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

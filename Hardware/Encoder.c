@@ -1,3 +1,4 @@
+#include "MotorConfig.h"
 #include "stm32f4xx.h"                  // Device header
 #include "Encoder.h"
 
@@ -36,7 +37,13 @@ void Encoder_Init(void)
     TIM_Cmd(ENCODER_TIM, ENABLE);                                                           // 启动编码器定时器计数
 }
 
-uint16_t Encoder_GetCount(void)
+uint16_t Encoder_GetRawCount(void)
 {
     return (uint16_t)TIM_GetCounter(ENCODER_TIM);
+}
+
+uint16_t Encoder_GetCount(void)
+{
+    const uint16_t raw = Encoder_GetRawCount();
+    return (ENCODER_DIRECTION < 0) ? (uint16_t)(0U - raw) : raw;
 }

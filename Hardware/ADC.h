@@ -27,22 +27,6 @@ typedef struct
     uint32_t sequence;                                  // 采样序号,每次注入转换完成自增,用于检测新样本
 } ADC_CURRENT_SAMPLE;
 
-typedef struct
-{
-    uint32_t GPIO_RCC;
-    GPIO_TypeDef *GPIO_Port;
-    uint32_t GPIO_Pin;
-} ADC_GPIO;
-
-static const ADC_GPIO ADC_GPIO_List[ADC_CHANNEL_COUNT] =
-{
-        [I_U] = {RCC_AHB1Periph_GPIOC, GPIOC, GPIO_Pin_5},
-        [Temp] = {RCC_AHB1Periph_GPIOC, GPIOC, GPIO_Pin_4},
-        [Ubus] = {RCC_AHB1Periph_GPIOC, GPIOC, GPIO_Pin_0},
-        [I_W] = {RCC_AHB1Periph_GPIOB, GPIOB, GPIO_Pin_1},
-        [POT] = {RCC_AHB1Periph_GPIOA, GPIOA, GPIO_Pin_4},
-};
-
 typedef void(*ADC_CURRENT_CALLBACK)(const ADC_CURRENT_SAMPLE *sample);
 
 void AD_Init(void);

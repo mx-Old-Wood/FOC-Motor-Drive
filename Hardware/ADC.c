@@ -2,6 +2,22 @@
 #include "Delay.h"
 #include "ADC.h"
 
+typedef struct
+{
+    uint32_t GPIO_RCC;
+    GPIO_TypeDef *GPIO_Port;
+    uint32_t GPIO_Pin;
+} ADC_GPIO;
+
+static const ADC_GPIO ADC_GPIO_List[ADC_CHANNEL_COUNT] =
+{
+        [I_U] = {RCC_AHB1Periph_GPIOC, GPIOC, GPIO_Pin_5},
+        [Temp] = {RCC_AHB1Periph_GPIOC, GPIOC, GPIO_Pin_4},
+        [Ubus] = {RCC_AHB1Periph_GPIOC, GPIOC, GPIO_Pin_0},
+        [I_W] = {RCC_AHB1Periph_GPIOB, GPIOB, GPIO_Pin_1},
+        [POT] = {RCC_AHB1Periph_GPIOA, GPIOA, GPIO_Pin_4},
+};
+
 static volatile uint16_t AD_Value[ADC_CHANNEL_COUNT];
 static volatile ADC_CURRENT_SAMPLE AD_CurrentSample;
 static ADC_CURRENT_CALLBACK volatile current_callback;
@@ -54,7 +70,7 @@ void AD_Init(void)
     ADC_CommonInit(&ADC_CommonInitStructure);
 
     ADC_InitTypeDef ADC_InitStructure;
-    ADC_InitStructure.ADC_Resolution = ADC_Resolution_12b;                          	// 12位分辨率
+    ADC_InitStructure.ADC_Resolution = ADC_RESOLUTION;                          	    // 12位分辨率
     ADC_InitStructure.ADC_ScanConvMode = ENABLE;                                    	// 启用扫描转换模式
     ADC_InitStructure.ADC_ContinuousConvMode = ENABLE;                             	    // 启用连续转换模式
     ADC_InitStructure.ADC_ExternalTrigConvEdge = ADC_ExternalTrigConvEdge_None;     	// 无外部触发转换

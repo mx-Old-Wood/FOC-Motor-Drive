@@ -14,6 +14,7 @@
 #define ENCODER_IC_FILTER   7                       // A/B两路输入滤波配置
 
 void Encoder_Init(void);
+uint16_t Encoder_GetRawCount(void);
 uint16_t Encoder_GetCount(void);
 
 #endif

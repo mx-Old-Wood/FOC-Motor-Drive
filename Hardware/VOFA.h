@@ -38,6 +38,31 @@
 #define CMD_SET_MODE        0x05                        // 设置工作模式
 #define CMD_SET_STOP        0x06                        // 设置停止命令
 #define CMD_SET_START       0x07                        // 设置启动命令
+#define CMD_SET_TEST_ANGLE  0x08                        // 选择闭环测试的角度补偿档位
+#define CMD_SET_START_HANDOFF 0x09                      // 速度环测试的起转交接开关
+#define CMD_SET_POSITION_SOFT_LIMIT 0x0A                // 位置测试模式，0原版、1渐变限流、2终点制动、3提前制动
+#define CMD_SET_BREAKAWAY_ANGLE 0x0B                   // 起转测试的角度补偿档位
+#define CMD_SET_SPEED_TEST_RPM 0x0C                    // 纯速度环测试的目标转速
+#define CMD_SET_SPEED_TEST_PERIOD 0x0D                 // 纯速度环测试的更新周期，单位ms
+#define CMD_SET_TEST_FIXED_SPEED 0x0F                   // 0: position test, 1: fixed-speed test
+#define CMD_SET_SPEED_TEST_I_RESET 0x0E                // 纯速度环测试的起转积分回退开关
+
+typedef enum
+{
+    VOFA_TEST_ANGLE_BASELINE = 0,
+    VOFA_TEST_ANGLE_LOW,
+    VOFA_TEST_ANGLE_HIGH,
+    VOFA_TEST_ANGLE_ZERO,
+    VOFA_TEST_ANGLE_COUNT
+} VOFA_TestAngle;
+
+typedef enum
+{
+    VOFA_POSITION_BASELINE,
+    VOFA_POSITION_SOFT_LIMIT,
+    VOFA_POSITION_TERMINAL_BRAKING,
+    VOFA_POSITION_EARLY_BRAKING
+} VOFA_PositionTestMode;
 
 typedef union                                           //联合体
 {
@@ -89,6 +114,14 @@ void VOFA_Init(uint32_t bound);
 void VOFA(float *data, uint16_t num);
 void VOFA_Process(void);
 const VOFA_CmdStatus* VOFA_GetCmdStatus(void);
+VOFA_TestAngle VOFA_GetTestAngle(void);
+uint8_t VOFA_GetStartHandoff(void);
+VOFA_PositionTestMode VOFA_GetPositionTestMode(void);
+VOFA_TestAngle VOFA_GetBreakawayAngle(void);
+uint8_t VOFA_GetFixedSpeedTest(void);
+uint8_t VOFA_GetSpeedTestRpm(void);
+uint8_t VOFA_GetSpeedTestPeriod(void);
+uint8_t VOFA_GetSpeedTestIntegralRollback(void);
 
 /*******************************全局变量声明*********************************/
 

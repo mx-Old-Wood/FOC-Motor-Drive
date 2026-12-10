@@ -6,6 +6,14 @@
 static VOFA_RxBuffer VOFA_rx_buffer;           // VOFA接收缓冲区初始化
 static VOFA_RxFrame VOFA_rx_frame;             // VOFA接收数据包初始化
 static VOFA_CmdStatus VOFA_cmd_status;         // VOFA命令状态结构体
+static volatile VOFA_TestAngle VOFA_test_angle = VOFA_TEST_ANGLE_BASELINE;
+static volatile VOFA_TestAngle VOFA_breakaway_angle = VOFA_TEST_ANGLE_HIGH;
+static volatile uint8_t VOFA_test_fixed_speed;
+static volatile uint8_t VOFA_speed_test_rpm = 100U;
+static volatile uint8_t VOFA_speed_test_period = 10U;
+static volatile uint8_t VOFA_speed_test_integral_rollback;
+static volatile uint8_t VOFA_start_handoff;
+static volatile VOFA_PositionTestMode VOFA_position_test_mode;
 static volatile uint8_t VOFA_rx_fault = 0;     // VOFA接收故障标志
 // 接收帧: AA 55 | LEN | CMD | PAYLOAD | 0D 0A；LEN仅表示PAYLOAD长度，整帧长度为LEN+6
 
@@ -15,7 +23,7 @@ static volatile uint8_t VOFA_rx_fault = 0;     // VOFA接收故障标志
   *  @retval 转换后的浮点数
   *  @memo   内部使用
   **/
-  
+
 #if VOFA_BIG_ENDIAN
 static float BLEndianFloat(float fValue)
 {
@@ -339,6 +347,59 @@ static VOFA_CmdResult VOFA_DispatchData(uint8_t command, const uint8_t *payload,
              */
             // 处理停止或启动命令
             return VOFA_CMD_RESULT_OK;
+        case CMD_SET_TEST_ANGLE:
+        case CMD_SET_BREAKAWAY_ANGLE:
+            if (payload_len != 1U)
+                return VOFA_CMD_RESULT_INVALID_LENGTH;
+            if (payload[0] >= VOFA_TEST_ANGLE_COUNT)
+                return VOFA_CMD_RESULT_INVALID_VALUE;
+            if (command == CMD_SET_BREAKAWAY_ANGLE)
+                VOFA_breakaway_angle = (VOFA_TestAngle)payload[0];
+            else
+                VOFA_test_angle = (VOFA_TestAngle)payload[0];
+            return VOFA_CMD_RESULT_OK;
+        case CMD_SET_START_HANDOFF:
+            if (payload_len != 1U)
+                return VOFA_CMD_RESULT_INVALID_LENGTH;
+            if (payload[0] > 1U)
+                return VOFA_CMD_RESULT_INVALID_VALUE;
+            VOFA_start_handoff = payload[0];
+            return VOFA_CMD_RESULT_OK;
+        case CMD_SET_POSITION_SOFT_LIMIT:
+            if (payload_len != 1U)
+                return VOFA_CMD_RESULT_INVALID_LENGTH;
+            if (payload[0] > VOFA_POSITION_EARLY_BRAKING)
+                return VOFA_CMD_RESULT_INVALID_VALUE;
+            VOFA_position_test_mode = (VOFA_PositionTestMode)payload[0];
+            return VOFA_CMD_RESULT_OK;
+        case CMD_SET_TEST_FIXED_SPEED:
+            if (payload_len != 1U)
+                return VOFA_CMD_RESULT_INVALID_LENGTH;
+            if (payload[0] > 1U)
+                return VOFA_CMD_RESULT_INVALID_VALUE;
+            VOFA_test_fixed_speed = payload[0];
+            return VOFA_CMD_RESULT_OK;
+        case CMD_SET_SPEED_TEST_RPM:
+            if (payload_len != 1U)
+                return VOFA_CMD_RESULT_INVALID_LENGTH;
+            if (payload[0] != 40U && payload[0] != 60U && payload[0] != 100U)
+                return VOFA_CMD_RESULT_INVALID_VALUE;
+            VOFA_speed_test_rpm = payload[0];
+            return VOFA_CMD_RESULT_OK;
+        case CMD_SET_SPEED_TEST_PERIOD:
+            if (payload_len != 1U)
+                return VOFA_CMD_RESULT_INVALID_LENGTH;
+            if (payload[0] != 5U && payload[0] != 10U)
+                return VOFA_CMD_RESULT_INVALID_VALUE;
+            VOFA_speed_test_period = payload[0];
+            return VOFA_CMD_RESULT_OK;
+        case CMD_SET_SPEED_TEST_I_RESET:
+            if (payload_len != 1U)
+                return VOFA_CMD_RESULT_INVALID_LENGTH;
+            if (payload[0] > 1U)
+                return VOFA_CMD_RESULT_INVALID_VALUE;
+            VOFA_speed_test_integral_rollback = payload[0];
+            return VOFA_CMD_RESULT_OK;
         default:
             return VOFA_CMD_RESULT_INVALID_COMMAND;
     }
@@ -439,6 +500,46 @@ void VOFA_Process(void)                                                         
 const VOFA_CmdStatus* VOFA_GetCmdStatus(void)
 {
     return &VOFA_cmd_status;
+}
+
+VOFA_TestAngle VOFA_GetTestAngle(void)
+{
+    return VOFA_test_angle;
+}
+
+uint8_t VOFA_GetStartHandoff(void)
+{
+    return VOFA_start_handoff;
+}
+
+VOFA_PositionTestMode VOFA_GetPositionTestMode(void)
+{
+    return VOFA_position_test_mode;
+}
+
+VOFA_TestAngle VOFA_GetBreakawayAngle(void)
+{
+    return VOFA_breakaway_angle;
+}
+
+uint8_t VOFA_GetFixedSpeedTest(void)
+{
+    return VOFA_test_fixed_speed;
+}
+
+uint8_t VOFA_GetSpeedTestRpm(void)
+{
+    return VOFA_speed_test_rpm;
+}
+
+uint8_t VOFA_GetSpeedTestPeriod(void)
+{
+    return VOFA_speed_test_period;
+}
+
+uint8_t VOFA_GetSpeedTestIntegralRollback(void)
+{
+    return VOFA_speed_test_integral_rollback;
 }
 
 /**

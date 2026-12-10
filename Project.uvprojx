@@ -974,6 +974,11 @@
               <FileType>5</FileType>
               <FilePath>.\MotorFoc\FocControl.h</FilePath>
             </File>
+            <File>
+              <FileName>MotorConfig.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\MotorFoc\MotorConfig.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

@@ -1,5 +1,3 @@
-#include "stm32f4xx.h"                  // Device header
-#include "arm_math.h"
 #include "FocMath.h"
 
 void ClarkeCale(M_Clarke value)

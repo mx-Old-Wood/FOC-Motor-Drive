@@ -1,7 +1,13 @@
 #ifndef __FOCMATH_H__
 #define __FOCMATH_H__
 
+#include "stm32f4xx.h"                  // Device header
+#include "arm_math.h"
 #include <stdint.h>
+
+#define FOC_PI                          (3.141592654f)
+#define FOC_TWO_PI                      (FOC_PI * 2.0f)
+#define FOC_HALF_PI                     (FOC_PI * 0.5f)
 
 typedef struct
 {

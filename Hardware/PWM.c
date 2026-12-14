@@ -107,3 +107,9 @@ void PWM_SetCompareAll(uint16_t value)
     TIM_SetCompare2(PWM_TIM, value);
     TIM_SetCompare3(PWM_TIM, value);
 }
+
+void PWM_SetZeroVector(void)
+{
+    PWM_SetCompareAll(PWM_TIM_PERIOD / 2U);
+    PWM_OutputDisable();
+}

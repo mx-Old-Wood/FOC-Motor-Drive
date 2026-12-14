@@ -23,6 +23,7 @@ void Key_Init(void)
     for (uint8_t i = 0; i < KEY_COUNT; i++)
         GPIO_Rcc |= Key_GPIO_List[i].GPIO_RCC;
     RCC_AHB1PeriphClockCmd(GPIO_Rcc, ENABLE);
+    RCC_APB1PeriphClockCmd(KEY_TIM_RCC, ENABLE);
     
 	GPIO_InitTypeDef GPIO_InitStructure;
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IN;
@@ -34,7 +35,25 @@ void Key_Init(void)
         GPIO_InitStructure.GPIO_Pin = Key_GPIO_List[i].GPIO_Pin;
         GPIO_Init(Key_GPIO_List[i].GPIO_Port, &GPIO_InitStructure);
     }
+
+    TIM_TimeBaseInitTypeDef TIM_TimeBaseInitStructure;                  //定义Timer2对应结构体
+    TIM_TimeBaseStructInit(&TIM_TimeBaseInitStructure);                 //用默认值填充时基结构体
+    TIM_TimeBaseInitStructure.TIM_Period = KEY_TIM_PERIOD - 1;          //ARR重装器的重装值(自动重装载寄存器),即定时器计数的周期(定时器重装值)计数到多少定时器重装,取值为0~65535
+    TIM_TimeBaseInitStructure.TIM_Prescaler = KEY_TIM_PRESCALER - 1;    //PSC预分频器的值,即将晶振频率分减(输入频率=晶振频率/PSC的值),取值为0~65535
+    TIM_TimeBaseInit(KEY_TIM, &TIM_TimeBaseInitStructure);              //初始化Timer2
+
+	TIM_ClearFlag(KEY_TIM, TIM_FLAG_Update);                            //清除更新中断标志位,避免刚初始化完成就进入中断的问题
+	TIM_ITConfig(KEY_TIM, TIM_IT_Update, ENABLE);                       //启动更新中断到NVIC通路(打开定时器中断)
+
+	NVIC_InitTypeDef NVIC_InitStructure;                                //定义NVIC结构体
+	NVIC_InitStructure.NVIC_IRQChannel = KEY_TIM_IRQn;                  //启用中断通道2
+	NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;                     //指定中断通道是使能还是失能
+	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 2;           //指定抢占优先级
+	NVIC_InitStructure.NVIC_IRQChannelSubPriority = 0;                  //指定响应优先级
+	NVIC_Init(&NVIC_InitStructure);                                     //初始化NIVC
+
     Key_Clear();
+    TIM_Cmd(KEY_TIM, ENABLE);
 }
 
 uint8_t Key_GetState(uint8_t KeyIdx)
@@ -166,5 +185,14 @@ void Key_Tick(void)
             }        
         }
 
+    }
+}
+
+void KEY_ISR(void)
+{
+    if (TIM_GetITStatus(KEY_TIM, TIM_IT_Update) != RESET)
+    {
+        TIM_ClearITPendingBit(KEY_TIM, TIM_IT_Update);
+        Key_Tick();
     }
 }

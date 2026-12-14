@@ -3,6 +3,13 @@
 
 #include <stdint.h>
 
+#define KEY_TIM             TIM2                        // Key使用的定时器
+#define KEY_TIM_RCC         RCC_APB1Periph_TIM2         // Key使用的定时器时钟
+#define KEY_TIM_IRQn        TIM2_IRQn                   // Key使用的定时器中断号
+#define KEY_TIM_PERIOD      1000                        // Key使用的定时器周期
+#define KEY_TIM_PRESCALER   84                          // Key使用的定时器预分频值
+#define KEY_ISR             TIM2_IRQHandler             // Key使用的串口中断函数名
+
 #define KEY_HOLD            0x01    					//按住
 #define KEY_DOWN            0x02    					//按下
 #define KEY_UP              0x04    					//松开

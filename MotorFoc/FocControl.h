@@ -28,7 +28,8 @@ typedef enum
     FOC_ALIGN_IDLE = 0,         // 未启动
     FOC_ALIGN_RUNNING,          // 标定进行中
     FOC_ALIGN_DONE,             // 标定完成
-    FOC_ALIGN_FAULT             // 标定失败
+    FOC_ALIGN_FAULT,            // 标定失败
+    FOC_ALIGN_STOPPED           // 手动停止
 } FOC_ALIGN_STATE;
 
 typedef struct

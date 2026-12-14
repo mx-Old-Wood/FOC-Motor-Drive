@@ -199,7 +199,7 @@ FOC_ALIGN_STATE FOC_Alignment(FOC_ALIGN *align, SVPWM *pwm, uint16_t count)
             align -> beta2_count = count;
         AlignArc(pwm, dir, ramp);
         break;
-    
+
     default:
         break;
     }

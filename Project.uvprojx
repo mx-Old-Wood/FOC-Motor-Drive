@@ -979,6 +979,16 @@
               <FileType>5</FileType>
               <FilePath>.\MotorFoc\MotorConfig.h</FilePath>
             </File>
+            <File>
+              <FileName>MotorApp.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\MotorFoc\MotorApp.c</FilePath>
+            </File>
+            <File>
+              <FileName>MotorApp.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\MotorFoc\MotorApp.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

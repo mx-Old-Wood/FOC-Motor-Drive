@@ -22,9 +22,12 @@ typedef enum
 
 typedef struct
 {
-    uint16_t raw_u;                                     // U相电流原始ADC值(0~4095),未经校准换算
-    uint16_t raw_w;                                     // W相电流原始ADC值(0~4095),未经校准换算
+    uint16_t raw_u;                                     // U相电流双次采样均值ADC值(0~4095),未经校准换算
+    uint16_t raw_w;                                     // W相电流双次采样均值ADC值(0~4095),未经校准换算
     uint32_t sequence;                                  // 采样序号,每次注入转换完成自增,用于检测新样本
+
+    uint16_t u1, w1;                                    // 第一组原始采样值
+    uint16_t u2, w2;                                    // 第二组原始采样值
 } ADC_CURRENT_SAMPLE;
 
 typedef void(*ADC_CURRENT_CALLBACK)(const ADC_CURRENT_SAMPLE *sample);

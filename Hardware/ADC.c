@@ -80,15 +80,17 @@ void AD_Init(void)
     AD_DMAInit();
     ADC_Init(ADC_USED, &ADC_InitStructure);
 
-    ADC_RegularChannelConfig(ADC_USED, ADC_IU_CHANNEL, 1, ADC_SampleTime_84Cycles); 	// 配置I_U为规则组第1位,采样时间为84个周期
+    ADC_RegularChannelConfig(ADC_USED, ADC_IU_CHANNEL, 1, ADC_SampleTime_56Cycles); 	// 配置I_U为规则组第1位,采样时间为56个周期
     ADC_RegularChannelConfig(ADC_USED, ADC_TEMP_CHANNEL, 2, ADC_SampleTime_84Cycles); 	// 配置Temp为规则组第2位,采样时间为84个周期
     ADC_RegularChannelConfig(ADC_USED, ADC_UBUS_CHANNEL, 3, ADC_SampleTime_84Cycles); 	// 配置Ubus为规则组第3位,采样时间为84个周期
-    ADC_RegularChannelConfig(ADC_USED, ADC_IW_CHANNEL, 4, ADC_SampleTime_84Cycles); 	// 配置I_W为规则组第4位,采样时间为84个周期
+    ADC_RegularChannelConfig(ADC_USED, ADC_IW_CHANNEL, 4, ADC_SampleTime_56Cycles); 	// 配置I_W为规则组第4位,采样时间为56个周期
     ADC_RegularChannelConfig(ADC_USED, ADC_POT_CHANNEL, 5, ADC_SampleTime_84Cycles); 	// 配置POT为规则组第5位,采样时间为84个周期
 
-    ADC_InjectedSequencerLengthConfig(ADC_USED, 2);                                     // 注入序列长度 = 2,即每次触发转换 2 个通道
-    ADC_InjectedChannelConfig(ADC_USED, ADC_IU_CHANNEL, 1, ADC_SampleTime_84Cycles);    // 注入第1位:U相电流(通道15)
-    ADC_InjectedChannelConfig(ADC_USED, ADC_IW_CHANNEL, 2, ADC_SampleTime_84Cycles);    // 注入第2位:W相电流(通道9)
+    ADC_InjectedSequencerLengthConfig(ADC_USED, 4);                                     // 注入序列长度 = 4,即每次触发转换 4 个通道
+    ADC_InjectedChannelConfig(ADC_USED, ADC_IU_CHANNEL, 1, ADC_SampleTime_56Cycles);    // 注入第1位:U相电流(通道15)
+    ADC_InjectedChannelConfig(ADC_USED, ADC_IW_CHANNEL, 2, ADC_SampleTime_56Cycles);    // 注入第2位:W相电流(通道9)
+    ADC_InjectedChannelConfig(ADC_USED, ADC_IU_CHANNEL, 3, ADC_SampleTime_56Cycles);    // 注入第3位:U相电流(通道15)
+    ADC_InjectedChannelConfig(ADC_USED, ADC_IW_CHANNEL, 4, ADC_SampleTime_56Cycles);    // 注入第4位:W相电流(通道9)
     ADC_ExternalTrigInjectedConvConfig(ADC_USED, ADC_ExternalTrigInjecConv_T1_TRGO);    // 注入转换外部触发源选TIM1的TRGO(由PWM的CH4/OC4REF产生)
 
     ADC_ClearITPendingBit(ADC_USED, ADC_IT_JEOC);                                       // 清JEOC挂起标志,避免使能前误触发
@@ -136,14 +138,20 @@ void ADC_IRQHandler(void)
         return;
 
     ADC_ClearITPendingBit(ADC_USED, ADC_IT_JEOC);                                       // 清JEOC挂起标志,避免中断反复触发
-    AD_CurrentSample.raw_u = ADC_GetInjectedConversionValue(ADC_USED, ADC_InjectedChannel_1);  // 读取注入通道1:U相电流原始值
-    AD_CurrentSample.raw_w = ADC_GetInjectedConversionValue(ADC_USED, ADC_InjectedChannel_2);  // 读取注入通道2:W相电流原始值
-    AD_CurrentSample.sequence++;                                                        // 采样序号自增,用于检测新样本
+    ADC_CURRENT_SAMPLE sample;
+    sample.u1 = (uint16_t)ADC_USED->JDR1;
+    sample.w1 = (uint16_t)ADC_USED->JDR2;
+    sample.u2 = (uint16_t)ADC_USED->JDR3;
+    sample.w2 = (uint16_t)ADC_USED->JDR4;
+
+    sample.raw_u = (uint16_t)((sample.u1 + sample.u2 + 1U) / 2U);                       // 读取注入通道1:U相电流原始值
+    sample.raw_w = (uint16_t)((sample.w1 + sample.w2 + 1U) / 2U);                       // 读取注入通道2:W相电流原始值
+    sample.sequence = AD_CurrentSample.sequence + 1U;                                   // 采样序号自增,用于检测新样本
+    AD_CurrentSample = sample;
 
     const ADC_CURRENT_CALLBACK callback = current_callback;
     if (callback != 0)
     {
-        const ADC_CURRENT_SAMPLE sample = AD_CurrentSample;
         callback(&sample);
     }
 }

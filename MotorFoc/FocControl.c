@@ -1,4 +1,3 @@
-#include "MotorConfig.h"
 #include "FocControl.h"
 
 static int32_t CountDelta(uint16_t count, uint16_t reference)
@@ -87,11 +86,37 @@ float FOC_PositionLoopUpdate(PID_Pos *pid, float speed_limit_rpm)
     return limit_value(pid -> out, speed_limit_rpm, -speed_limit_rpm);
 }
 
-uint8_t FOC_AlignmentInit(FOC_ALIGN *align)
+static void AlignArc(SVPWM *pwm, float beta_sign, float progress)
 {
-    if ((align -> state == FOC_ALIGN_RUNNING) || (align -> state == FOC_ALIGN_ZERO_HOLD))
+    const float alpha = FOC_ALIGN_ALPHA_VOLTAGE;
+    const float beta = FOC_ALIGN_BETA_VOLTAGE;
+
+    if (progress <= 0.0f)
+    {
+        pwm -> Ualpha = 0.0f;
+        pwm -> Ubeta = beta_sign * beta;
+        return;
+    }
+    if (progress >= 1.0f)
+    {
+        pwm -> Ualpha = -alpha;
+        pwm -> Ubeta = 0.0f;
+        return;
+    }
+    IPark voltage = {0};
+    voltage.Theta = FOC_HALF_PI * (1.0f + progress);
+    voltage.Ds = beta + (alpha - beta) * progress;
+    IParkCale(&voltage);
+
+    pwm -> Ualpha = voltage.Alpha;
+    pwm -> Ubeta = beta_sign * voltage.Beta;
+}
+
+uint8_t FOC_AlignmentInit(FOC_ALIGN *align, int8_t direction)
+{
+    if ((align -> state == FOC_ALIGN_RUNNING) || (direction != 1 && direction != -1))
         return 0;
-    *align = (FOC_ALIGN){ .state = FOC_ALIGN_RUNNING };
+    *align = (FOC_ALIGN){.state = FOC_ALIGN_RUNNING, .direction = direction};
     return 1;
 }
 
@@ -99,7 +124,7 @@ FOC_ALIGN_STATE FOC_Alignment(FOC_ALIGN *align, SVPWM *pwm, uint16_t count)
 {
     *pwm = (SVPWM){0};
 
-    if (align -> state != FOC_ALIGN_RUNNING && align -> state != FOC_ALIGN_ZERO_HOLD)
+    if (align -> state != FOC_ALIGN_RUNNING)
         return align -> state;
     
     const uint32_t tick = align -> tick;
@@ -108,21 +133,17 @@ FOC_ALIGN_STATE FOC_Alignment(FOC_ALIGN *align, SVPWM *pwm, uint16_t count)
     
     const int32_t travel = CountDelta(count, align -> start_count);
     if (travel < -FOC_ALIGN_TRAVEL_LIMIT_COUNTS || travel > FOC_ALIGN_TRAVEL_LIMIT_COUNTS)
-    {    
-        align -> state = FOC_ALIGN_FAULT;    
+    {
+        align -> state = FOC_ALIGN_FAULT;
         return align -> state;
     }
     
-    if(tick == FOC_ALIGN_ALPHA_START_TICK)
-        align -> beta_count = count;
-
     if (tick >= FOC_ALIGN_STABLE_START_TICK)
     {
         if (tick == FOC_ALIGN_STABLE_START_TICK)
             align -> stable_count = count;
 
-        const uint16_t reference = align->state == FOC_ALIGN_ZERO_HOLD ? align->zero_count : align->stable_count;
-        const int32_t drift = CountDelta(count, reference);
+        const int32_t drift = CountDelta(count, align -> stable_count);
         if (drift < -FOC_ALIGN_STABLE_COUNTS || drift > FOC_ALIGN_STABLE_COUNTS)
         {
             align -> state = FOC_ALIGN_FAULT;
@@ -130,42 +151,59 @@ FOC_ALIGN_STATE FOC_Alignment(FOC_ALIGN *align, SVPWM *pwm, uint16_t count)
         }
     }
 
-    if (tick == FOC_ALIGN_END_TICK)
+    if (tick >= FOC_ALIGN_END_TICK)
     {
-        const int32_t response = CountDelta(count, align -> beta_count);
-        if (response > -FOC_ALIGN_MIN_RESPONSE_COUNTS && response < FOC_ALIGN_MIN_RESPONSE_COUNTS)
+        align -> zero_count = count;
+        const int32_t sign = -align -> direction;
+        const int32_t delta = CountDelta(align -> beta2_count, align -> beta1_count);
+        const int32_t span = sign * delta;
+        const int32_t first = sign * CountDelta(align -> alpha_count, align -> beta1_count);
+        const int32_t last = sign * CountDelta(align -> zero_count, align -> beta1_count);
+        const int32_t repeat = CountDelta(align -> zero_count, align -> alpha_count);
+        const float expected = (float)ENCODER_COUNTS_PER_REV / (2 * MOTOR_POLE_PAIRS);
+        const float tolerance = expected * FOC_ALIGN_BETA_TOL_PERCENT / 100.0f;
+
+        if ((float)span < expected - tolerance || (float)span > expected + tolerance || first <= 0 || first >= span || last < FOC_ALIGN_MIN_RESPONSE_COUNTS || last >= span || repeat < -FOC_ALIGN_REPEAT_COUNTS || repeat > FOC_ALIGN_REPEAT_COUNTS)
         {
-            align->state = FOC_ALIGN_FAULT;
-            return align->state;
+            align -> state = FOC_ALIGN_FAULT;
+            return align -> state;
         }
-        align->zero_count = count;
-        align->state = FOC_ALIGN_ZERO_HOLD;
+
+        align -> midpoint_count = (uint16_t)((int32_t)align -> beta1_count + delta / 2);
+        align -> state = FOC_ALIGN_DONE;
+        return align -> state;
     }
 
-    if (tick >= FOC_ALIGN_STOP_TICK)
-    {
-        align->state = FOC_ALIGN_DONE;
-        return align->state;
-    }
+    const uint32_t stage = tick / FOC_ALIGN_STAGE_TICKS;
+    const uint32_t t = tick % FOC_ALIGN_STAGE_TICKS;
+    const float dir = (float)align -> direction;
+    const float ramp = t < FOC_ALIGN_RAMP_TICKS ? (float)t / (float)FOC_ALIGN_RAMP_TICKS : 1.0f;
 
-    if (tick < FOC_ALIGN_ALPHA_START_TICK)
+    switch (stage)
     {
-        const float ramp = tick < FOC_ALIGN_RAMP_TICKS ? (float)tick / FOC_ALIGN_RAMP_TICKS : 1.0f;
-        pwm -> Ubeta = -FOC_ALIGN_BETA_VOLTAGE * ramp;
-    }
-    else if (tick < FOC_ALIGN_ALPHA_HOLD_TICK)
-    {
-        const float ramp = (float)(tick - FOC_ALIGN_ALPHA_START_TICK) / (float)FOC_ALIGN_RAMP_TICKS;
-        IPark voltage = {0};
-        voltage.Theta = -1.570796327f * (1.0f + ramp);
-        voltage.Ds = FOC_ALIGN_BETA_VOLTAGE + (FOC_ALIGN_ALPHA_VOLTAGE - FOC_ALIGN_BETA_VOLTAGE) * ramp;
-        IParkCale(&voltage);
-        pwm -> Ualpha = voltage.Alpha;
-        pwm -> Ubeta = voltage.Beta;
-    }
-    else
-        pwm -> Ualpha = -FOC_ALIGN_ALPHA_VOLTAGE;
+    case 0:
+        pwm -> Ubeta = -dir * FOC_ALIGN_BETA_VOLTAGE * ramp;
+        break;
+    case 1:
+        if (t == 0)
+            align -> beta1_count = count;
+        AlignArc(pwm, -dir, ramp);
+        break;
+    case 2:
+        if (t == 0)
+            align -> alpha_count = count;
+        AlignArc(pwm, dir, 1.0f - ramp);
+        break;
+    case 3:
+        if (t == 0)
+            align -> beta2_count = count;
+        AlignArc(pwm, dir, ramp);
+        break;
     
+    default:
+        break;
+    }
+
     align -> tick++;
     return align -> state;
 }

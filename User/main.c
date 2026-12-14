@@ -1,6 +1,5 @@
 #include "stm32f4xx.h"
-#include "FocMath.h"
-#include "FocControl.h"
+#include "MotorApp.h"
 #include "Encoder.h"
 #include "Power.h"
 #include "Delay.h"
@@ -14,6 +13,8 @@
 
 int main(void)
 {
+    NVIC_PriorityGroupConfig(NVIC_PriorityGroup_2);
+
 	Delay_Init(168);		//初始化延时函数（F407主频168MHz）
 	VOFA_Init(115200);		//初始化VOFA串口通信（波特率115200）
 	LED_Init();				//初始化LED
@@ -23,6 +24,8 @@ int main(void)
 	PWM_Init();				//初始化PWM
 	PowerHold_Init();
 	PowerHold_Set(ON);
+    MotorApp_Init();
+    AD_SetCurrentCallback(MotorApp_Update);
 
 	Delay_ms(20);
 

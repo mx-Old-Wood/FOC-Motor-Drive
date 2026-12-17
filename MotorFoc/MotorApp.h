@@ -22,6 +22,21 @@ typedef struct
     uint8_t drive_ok;                                   // 驱动允许标志(母线正常且未过流)
 } MOTOR_INPUT;
 
+typedef struct
+{
+    FOC_CURRENT_LOOP current;
+    FOC_SPEED_LOOP speed;
+    Clarke phase;
+    uint32_t tick;
+    uint16_t origin;
+    uint16_t previous;
+    int8_t direction;
+    float rpm;
+    float ref_rpm;
+    float iq_ref;
+    uint16_t stalled;
+} MOTOR_DRIVE;
+
 void MotorApp_Init(void);
 void MotorApp_Update(const ADC_CURRENT_SAMPLE *sample);
 

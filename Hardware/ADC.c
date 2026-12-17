@@ -139,10 +139,10 @@ void ADC_IRQHandler(void)
 
     ADC_ClearITPendingBit(ADC_USED, ADC_IT_JEOC);                                       // 清JEOC挂起标志,避免中断反复触发
     ADC_CURRENT_SAMPLE sample;
-    sample.u1 = (uint16_t)ADC_USED->JDR1;
-    sample.w1 = (uint16_t)ADC_USED->JDR2;
-    sample.u2 = (uint16_t)ADC_USED->JDR3;
-    sample.w2 = (uint16_t)ADC_USED->JDR4;
+    sample.u1 = (uint16_t)ADC_USED -> JDR1;
+    sample.w1 = (uint16_t)ADC_USED -> JDR2;
+    sample.u2 = (uint16_t)ADC_USED -> JDR3;
+    sample.w2 = (uint16_t)ADC_USED -> JDR4;
 
     sample.raw_u = (uint16_t)((sample.u1 + sample.u2 + 1U) / 2U);                       // 读取注入通道1:U相电流原始值
     sample.raw_w = (uint16_t)((sample.w1 + sample.w2 + 1U) / 2U);                       // 读取注入通道2:W相电流原始值

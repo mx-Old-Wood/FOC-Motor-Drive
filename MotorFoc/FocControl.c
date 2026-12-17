@@ -1,11 +1,5 @@
 #include "FocControl.h"
 
-static int32_t CountDelta(uint16_t count, uint16_t reference)
-{
-    const uint16_t delta = (uint16_t)(count - reference);
-    return delta < 32768 ? (int32_t)delta : (int32_t)delta - 65536;
-}
-
 static float FOC_CurrentPi(PID_Pos *pi, float reference, float measured, float voltage_limit)
 {
     const float previous_sum = pi -> increment;
@@ -20,31 +14,49 @@ static float FOC_CurrentPi(PID_Pos *pi, float reference, float measured, float v
     return output;
 }
 
+int32_t CountDelta(uint16_t count, uint16_t reference)
+{
+    const uint16_t delta = (uint16_t)(count - reference);
+    return delta < 32768 ? (int32_t)delta : (int32_t)delta - 65536;
+}
+
+float FOC_ElectricalAngle(uint16_t count, uint16_t midpoint_count)
+{
+    const int32_t cpr = (int32_t)ENCODER_COUNTS_PER_REV;
+    const int32_t delta = CountDelta(count, midpoint_count);
+    int32_t phase = (delta * (int32_t)MOTOR_POLE_PAIRS) % cpr;
+
+    if (phase < 0)
+        phase += cpr;
+    
+    return (float)phase * (FOC_TWO_PI / (float)cpr);
+}
+
 void FOC_CurrentLoopInit(FOC_CURRENT_LOOP *loop, float vd_initial, float vq_initial)
 {
     *loop = (FOC_CURRENT_LOOP){0};
 
-    loop -> id_pi.p = 0.08f;
-    loop -> id_pi.i = 0.019f;
-    loop -> vd_limit = 0.45f;
+    loop -> id_pi.p = FOC_CURRENT_KP;
+    loop -> id_pi.i = FOC_CURRENT_KI;
+    loop -> vd_limit = FOC_CURRENT_VD_LIMIT_V;
     loop -> id_pi.point_limits = loop -> vd_limit / loop -> id_pi.i;
     loop -> id_pi.increment = vd_initial / loop->id_pi.i;
 
-    loop -> iq_pi.p = 0.08f;
-    loop -> iq_pi.i = 0.019f;
-    loop -> vq_limit = 0.15f;
+    loop -> iq_pi.p = FOC_CURRENT_KP;
+    loop -> iq_pi.i = FOC_CURRENT_KI;
+    loop -> vq_limit = FOC_CURRENT_VQ_LIMIT_V;
     loop -> iq_pi.point_limits = loop -> vq_limit / loop -> iq_pi.i;
     loop -> iq_pi.increment = vq_initial / loop->iq_pi.i;
 }
 
-void FOC_SpeedLoopInit(PID_Pos *pi)
+void FOC_SpeedLoopInit(FOC_SPEED_LOOP *loop)
 {
-    const float integral_iq_limit = 0.60f;  // 积分项限幅，单位 A
-    *pi = (PID_Pos){0};
+    *loop = (FOC_SPEED_LOOP){0};
 
-    pi -> p = 0.002f;
-    pi -> i = 0.00025f;
-    pi -> point_limits = integral_iq_limit / pi -> i;
+    loop -> pi.p = FOC_SPEED_KP;
+    loop -> pi.i = FOC_SPEED_KI;
+    loop -> iq_limit = FOC_SPEED_IQ_LIMIT_A;
+    loop -> pi.point_limits = loop -> iq_limit / loop -> pi.i;
 }
 
 void FOC_PositionLoopInit(PID_Pos *pid)
@@ -56,7 +68,7 @@ void FOC_PositionLoopInit(PID_Pos *pid)
     pid -> d = 0.0f;
 }
 
-void FOC_CurrentLoop(FOC_CURRENT_LOOP *loop, const Park *dq, float id_ref, float iq_ref, IPark *voltage)
+void FOC_CurrentLoop(FOC_CURRENT_LOOP *loop, const Park *dq, IPark *voltage, float id_ref, float iq_ref)
 {
     voltage -> Theta = dq -> Theta;
     voltage -> Ds = FOC_CurrentPi(&loop -> id_pi, id_ref, dq -> Ds, loop -> vd_limit);
@@ -64,15 +76,16 @@ void FOC_CurrentLoop(FOC_CURRENT_LOOP *loop, const Park *dq, float id_ref, float
     IParkCale(voltage);
 }
 
-float FOC_SpeedLoopUpdate(PID_Pos *pi, float ref_rpm, float measured_rpm, float iq_min, float iq_max)
+float FOC_SpeedLoopUpdate(FOC_SPEED_LOOP *loop, float ref_rpm, float measured_rpm)
 {
+    PID_Pos *pi = &loop -> pi;
     const float previous_sum = pi->increment;
 
     pi -> set = ref_rpm;
     pi -> actual = measured_rpm;
     PID_Position(pi);
 
-    const float iq_ref = limit_value(pi->out, iq_max, iq_min);
+    const float iq_ref = limit_value(pi->out, loop->iq_limit, -loop->iq_limit);
     if ((pi -> out - iq_ref) * pi -> err > 0.0f)
         pi -> increment = previous_sum;
 
@@ -99,12 +112,12 @@ static void AlignArc(SVPWM *pwm, float beta_sign, float progress)
     }
     if (progress >= 1.0f)
     {
-        pwm -> Ualpha = -alpha;
+        pwm -> Ualpha = alpha;
         pwm -> Ubeta = 0.0f;
         return;
     }
     IPark voltage = {0};
-    voltage.Theta = FOC_HALF_PI * (1.0f + progress);
+    voltage.Theta = FOC_HALF_PI * (1.0f - progress);
     voltage.Ds = beta + (alpha - beta) * progress;
     IParkCale(&voltage);
 
@@ -182,22 +195,22 @@ FOC_ALIGN_STATE FOC_Alignment(FOC_ALIGN *align, SVPWM *pwm, uint16_t count)
     switch (stage)
     {
     case 0:
-        pwm -> Ubeta = -dir * FOC_ALIGN_BETA_VOLTAGE * ramp;
+        pwm -> Ubeta = dir * FOC_ALIGN_BETA_VOLTAGE * ramp;
         break;
     case 1:
         if (t == 0)
             align -> beta1_count = count;
-        AlignArc(pwm, -dir, ramp);
+        AlignArc(pwm, dir, ramp);
         break;
     case 2:
         if (t == 0)
             align -> alpha_count = count;
-        AlignArc(pwm, dir, 1.0f - ramp);
+        AlignArc(pwm, -dir, 1.0f - ramp);
         break;
     case 3:
         if (t == 0)
             align -> beta2_count = count;
-        AlignArc(pwm, dir, ramp);
+        AlignArc(pwm, -dir, ramp);
         break;
 
     default:

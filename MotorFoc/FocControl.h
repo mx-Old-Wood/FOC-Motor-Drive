@@ -2,10 +2,11 @@
 #define __FOCCONTROL_H__
 
 #include "MotorConfig.h"
+#include "Filtering.h"
 #include "FocMath.h"
 #include "PID.h"
 
-#define FOC_MS_TO_TICKS(ms)         ((FOC_CONTROL_FREQ_HZ * (ms)) / 1000U)
+#define FOC_MS_TO_TICKS(ms)         ((FOC_CURRENT_FREQ_HZ * (ms)) / 1000U)
 #define FOC_ALIGN_RAMP_TICKS        FOC_MS_TO_TICKS(FOC_ALIGN_RAMP_MS)
 #define FOC_ALIGN_HOLD_TICKS        FOC_MS_TO_TICKS(FOC_ALIGN_HOLD_MS)
 #define FOC_ALIGN_STABLE_TICKS      FOC_MS_TO_TICKS(FOC_ALIGN_STABLE_MS)
@@ -23,6 +24,12 @@ typedef struct
     float vq_limit;             // q轴电压输出限幅(V)
 } FOC_CURRENT_LOOP;
 
+typedef struct
+{
+    PID_Pos pi;
+    float iq_limit;
+} FOC_SPEED_LOOP;
+
 typedef enum
 {
     FOC_ALIGN_IDLE = 0,         // 未启动
@@ -36,7 +43,7 @@ typedef struct
 {
     FOC_ALIGN_STATE state;      // 零位标定流程状态
     uint32_t tick;              // 标定拍数计数器
-    int8_t direction;           // +1从-β开始，-1从+β开始
+    int8_t direction;           // +1从+β开始，-1从-β开始
 
     uint16_t start_count;       // 标定开始时编码器计数
     uint16_t stable_count;      // 静止检查基准位置
@@ -49,11 +56,13 @@ typedef struct
     uint16_t midpoint_count;     // 两侧β中点，DONE后有效
 } FOC_ALIGN;
 
+int32_t CountDelta(uint16_t count, uint16_t reference);
+float FOC_ElectricalAngle(uint16_t count, uint16_t midpoint_count);
 void FOC_CurrentLoopInit(FOC_CURRENT_LOOP *loop, float vd_initial, float vq_initial);
-void FOC_SpeedLoopInit(PID_Pos *pi);
+void FOC_SpeedLoopInit(FOC_SPEED_LOOP *loop);
 void FOC_PositionLoopInit(PID_Pos *pid);
-void FOC_CurrentLoop(FOC_CURRENT_LOOP *loop, const Park *dq, float id_ref, float iq_ref, IPark *voltage);
-float FOC_SpeedLoopUpdate(PID_Pos *pi, float ref_rpm, float measured_rpm, float iq_min, float iq_max);
+void FOC_CurrentLoop(FOC_CURRENT_LOOP *loop, const Park *dq, IPark *voltage, float id_ref, float iq_ref);
+float FOC_SpeedLoopUpdate(FOC_SPEED_LOOP *loop, float ref_rpm, float measured_rpm);
 float FOC_PositionLoopUpdate(PID_Pos *pid, float speed_limit_rpm);
 uint8_t FOC_AlignmentInit(FOC_ALIGN *align, int8_t direction);
 FOC_ALIGN_STATE FOC_Alignment(FOC_ALIGN *align, SVPWM *pwm, uint16_t count);

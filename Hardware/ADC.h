@@ -28,6 +28,8 @@ typedef struct
 
     uint16_t u1, w1;                                    // 第一组原始采样值
     uint16_t u2, w2;                                    // 第二组原始采样值
+    uint16_t vbus1, vbus2;                              // ADC2 同步母线原始码
+    uint8_t vbus_ready;                                 // 本拍注入序列完成且未溢出
 } ADC_CURRENT_SAMPLE;
 
 typedef void(*ADC_CURRENT_CALLBACK)(const ADC_CURRENT_SAMPLE *sample);

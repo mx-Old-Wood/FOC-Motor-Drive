@@ -44,6 +44,28 @@ static void AD_DMAInit(void)
     DMA_Cmd(DMA2_Stream0, ENABLE);
 }
 
+static void AD_InitBusInjected(void)
+{
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_ADC2, ENABLE);
+    RCC_APB2PeriphClockLPModeCmd(RCC_APB2Periph_ADC2, ENABLE);
+
+    ADC_InitTypeDef ADC_InitStructure;
+    ADC_StructInit(&ADC_InitStructure);
+    ADC_InitStructure.ADC_Resolution = ADC_RESOLUTION;
+    ADC_InitStructure.ADC_ScanConvMode = ENABLE;
+    ADC_InitStructure.ADC_ContinuousConvMode = DISABLE;
+    ADC_InitStructure.ADC_ExternalTrigConvEdge = ADC_ExternalTrigConvEdge_None;
+    ADC_Init(ADC2, &ADC_InitStructure);
+
+    ADC_InjectedSequencerLengthConfig(ADC2, 2);                                     // 注入序列长度 = 2,即每次触发转换 2 个通道
+    ADC_InjectedChannelConfig(ADC2, ADC_UBUS_CHANNEL, 1, ADC_SampleTime_84Cycles);  // 注入第1位:母线电压(通道10)
+    ADC_InjectedChannelConfig(ADC2, ADC_UBUS_CHANNEL, 2, ADC_SampleTime_84Cycles);  // 注入第2位:母线电压(通道10)
+    ADC_ExternalTrigInjectedConvConfig(ADC2, ADC_ExternalTrigInjecConv_T1_TRGO);    // 注入转换外部触发源选TIM1的TRGO(由PWM的CH4/OC4REF产生)
+    ADC_ClearFlag(ADC2, ADC_FLAG_JEOC | ADC_FLAG_JSTRT | ADC_FLAG_OVR);
+    ADC_ExternalTrigInjectedConvEdgeConfig(ADC2, ADC_ExternalTrigInjecConvEdge_Rising);
+    ADC_Cmd(ADC2, ENABLE);
+}
+
 void AD_Init(void)
 {
     uint32_t GPIO_Rcc = 0;
@@ -103,6 +125,7 @@ void AD_Init(void)
     ADC_DMACmd(ADC_USED, ENABLE);
     ADC_DMARequestAfterLastTransferCmd(ADC_USED, ENABLE);
     ADC_Cmd(ADC_USED, ENABLE);
+    AD_InitBusInjected();
     Delay_us(10);
     ADC_SoftwareStartConv(ADC_USED);
 }
@@ -143,6 +166,14 @@ void ADC_IRQHandler(void)
     sample.w1 = (uint16_t)ADC_USED -> JDR2;
     sample.u2 = (uint16_t)ADC_USED -> JDR3;
     sample.w2 = (uint16_t)ADC_USED -> JDR4;
+
+    // ADC2 需 192 个 ADC 时钟，ADC1 需 272 个。先取标志，再读 JDR。
+    const uint32_t bus_sr = ADC2->SR;
+    sample.vbus1 = (uint16_t)ADC2->JDR1;
+    sample.vbus2 = (uint16_t)ADC2->JDR2;
+    ADC_ClearFlag(ADC2, ADC_FLAG_JEOC | ADC_FLAG_JSTRT | ADC_FLAG_OVR);
+    sample.vbus_ready = (bus_sr & (ADC_SR_JEOC | ADC_SR_OVR)) == ADC_SR_JEOC &&
+                        (ADC2->SR & ADC_SR_JEOC) == 0U;
 
     sample.raw_u = (uint16_t)((sample.u1 + sample.u2 + 1U) / 2U);                       // 读取注入通道1:U相电流原始值
     sample.raw_w = (uint16_t)((sample.w1 + sample.w2 + 1U) / 2U);                       // 读取注入通道2:W相电流原始值

@@ -45,3 +45,6 @@ vscode_build_log.txt
 .DS_Store
 Thumbs.db
 JLinkLog.txt
+
+# Local documentation (not pushed)
+docs/

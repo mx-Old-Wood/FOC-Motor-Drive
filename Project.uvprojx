@@ -989,6 +989,16 @@
               <FileType>5</FileType>
               <FilePath>.\MotorFoc\MotorApp.h</FilePath>
             </File>
+            <File>
+              <FileName>Filtering.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\MotorFoc\Filtering.c</FilePath>
+            </File>
+            <File>
+              <FileName>Filtering.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\MotorFoc\Filtering.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

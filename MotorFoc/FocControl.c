@@ -59,13 +59,14 @@ void FOC_SpeedLoopInit(FOC_SPEED_LOOP *loop)
     loop -> pi.point_limits = loop -> iq_limit / loop -> pi.i;
 }
 
-void FOC_PositionLoopInit(PID_Pos *pid)
+void FOC_PositionLoopInit(FOC_POSITION_LOOP *loop)
 {
-    *pid = (PID_Pos){0};
+    *loop = (FOC_POSITION_LOOP){0};
 
-    pid -> p = 2.0f;
-    pid -> i = 0.0f;
-    pid -> d = 0.0f;
+    loop -> pid.p = FOC_POSITION_KP;
+    loop -> pid.i = FOC_POSITION_KI;
+    loop -> pid.d = FOC_POSITION_KD;
+    loop -> speed_limit = FOC_POSITION_SPEED_LIMIT;
 }
 
 void FOC_CurrentLoop(FOC_CURRENT_LOOP *loop, const Park *dq, IPark *voltage, float id_ref, float iq_ref)
@@ -92,11 +93,15 @@ float FOC_SpeedLoopUpdate(FOC_SPEED_LOOP *loop, float ref_rpm, float measured_rp
     return iq_ref;
 }
 
-float FOC_PositionLoopUpdate(PID_Pos *pid, float speed_limit_rpm)
+float FOC_PositionLoopUpdate(FOC_POSITION_LOOP *loop, float ref_deg, float measured_deg)
 {
+    PID_Pos *pid = &loop -> pid;
+
+    pid->set = ref_deg;
+    pid->actual = measured_deg;
     PID_Position(pid);
 
-    return limit_value(pid -> out, speed_limit_rpm, -speed_limit_rpm);
+    return limit_value(pid -> out, loop -> speed_limit, -loop -> speed_limit);
 }
 
 static void AlignArc(SVPWM *pwm, float beta_sign, float progress)

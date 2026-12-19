@@ -30,6 +30,12 @@ typedef struct
     float iq_limit;
 } FOC_SPEED_LOOP;
 
+typedef struct
+{
+    PID_Pos pid;
+    float speed_limit;          // 输出(转速)限幅 rpm
+} FOC_POSITION_LOOP;
+
 typedef enum
 {
     FOC_ALIGN_IDLE = 0,         // 未启动
@@ -60,10 +66,10 @@ int32_t CountDelta(uint16_t count, uint16_t reference);
 float FOC_ElectricalAngle(uint16_t count, uint16_t midpoint_count);
 void FOC_CurrentLoopInit(FOC_CURRENT_LOOP *loop, float vd_initial, float vq_initial);
 void FOC_SpeedLoopInit(FOC_SPEED_LOOP *loop);
-void FOC_PositionLoopInit(PID_Pos *pid);
+void FOC_PositionLoopInit(FOC_POSITION_LOOP *loop);
 void FOC_CurrentLoop(FOC_CURRENT_LOOP *loop, const Park *dq, IPark *voltage, float id_ref, float iq_ref);
 float FOC_SpeedLoopUpdate(FOC_SPEED_LOOP *loop, float ref_rpm, float measured_rpm);
-float FOC_PositionLoopUpdate(PID_Pos *pid, float speed_limit_rpm);
+float FOC_PositionLoopUpdate(FOC_POSITION_LOOP *loop, float ref_deg, float measured_deg);
 uint8_t FOC_AlignmentInit(FOC_ALIGN *align, int8_t direction);
 FOC_ALIGN_STATE FOC_Alignment(FOC_ALIGN *align, SVPWM *pwm, uint16_t count);
 

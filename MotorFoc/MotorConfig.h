@@ -47,11 +47,19 @@
 /* ================= 速度环 ================= */
 #define FOC_SPEED_FREQ_HZ               (500U)                              // 速度环更新频率 (Hz)
 #define FOC_SPEED_DIVIDER               (FOC_CURRENT_FREQ_HZ / FOC_SPEED_FREQ_HZ)
-#define FOC_SPEED_KP                    (0.00085f)                          // 比例系数
+#define FOC_SPEED_KP                    (0.003f)                            // 比例系数
 #define FOC_SPEED_KI                    (0.000038f)                         // 离散积分系数
 #define FOC_SPEED_FILTER_ALPHA          (0.34f)                             // 转速低通系数
 #define FOC_SPEED_IQ_LIMIT_A            (0.08f)                             // q轴电流给定限幅 (A)
 #define FOC_SPEED_ACCEL_RPM_S           (350.0f)                            // 给定转速变化率 (rpm/s)
+
+/* ================= 位置环 ================= */
+#define FOC_POSITION_FREQ_HZ            (100U)
+#define FOC_POSITION_DIVIDER            (FOC_CURRENT_FREQ_HZ / FOC_POSITION_FREQ_HZ)
+#define FOC_POSITION_KP                 (2.0f)                              // 比例系数
+#define FOC_POSITION_KI                 (0.0f)                              // 离散积分系数
+#define FOC_POSITION_KD                 (0.0f)                              // 微分系数
+#define FOC_POSITION_SPEED_LIMIT        (30.0f)                             // 速度给定限幅
 
 /* ================= 电流保护 ================= */
 #define MOTOR_OC_FAST_A                 (0.95f)                             // 瞬时过流门限 (A): 单拍超限即判过流
@@ -61,7 +69,7 @@
 
 /* ================= 速度保护 ================= */
 #define MOTOR_SPEED_TRIP_RPM            (90.0f)                             // 超速保护 (rpm)
-#define MOTOR_STALL_REF_RPM             (20.0f)                             // 堵转检测给定转速
+#define MOTOR_STALL_REF_RPM             (10.0f)                             // 堵转检测给定转速
 #define MOTOR_STALL_MIN_RPM             (3.0f)                              // 堵转检测实际转速
 #define MOTOR_STALL_MS                  (250U)                              // 堵转持续时间 (ms)
 
@@ -80,14 +88,23 @@
 #define MOTOR_KEY_RELEASE_MS            (250U)                              // 选向或启动前的松键时间 (ms)
 
 /* ================= 控制周期监测 ================= */
+#define MOTOR_TIM5_CLOCK_HZ             (84000000U)                         // TIM5 计数时钟 (Hz)
 #define MOTOR_TIM5_MIN_TICKS            (4200U)                             // TIM5 计数下限，84 MHz 下为 50 μs
 #define MOTOR_TIM5_MAX_TICKS            (15000U)                            // TIM5 计数上限，84 MHz 下约为 179 μs
+#define VOFA_PERIOD_MS                  (1U)                                // VOFA 处理周期 (ms)
+#define VOFA_PERIOD_TICKS               ((MOTOR_TIM5_CLOCK_HZ / 1000U) * VOFA_PERIOD_MS)
 
 /* ================= 空载短测保护 ================= */
-#define MOTOR_SPEED_RUN_MS              (250U)                              // 从启动到给定开始回零 (ms)
+#define MOTOR_START_STABLE_MS           (250U)                              // 启动前要求转子连续静止的时间 (ms)
 #define MOTOR_SPEED_STOP_MS             (250U)                              // 给定回零到关闭 PWM (ms)
 #define MOTOR_START_MIN_COUNTS          (100)                               // 给定开始回零时的最小正向净位移 (格)
-#define MOTOR_REVERSE_LIMIT_COUNTS      (32)                                // 允许逆指令方向移动的最大格数
 #define MOTOR_TRAVEL_LIMIT_COUNTS       (ENCODER_COUNTS_PER_REV)            // 沿指令方向达到该格数时保护停机
+
+/* ================= 电位器给定 ================= */
+#define MOTOR_POT_MAX_CUR               (0.023f)
+#define MOTOR_POT_MAX_RPM               (40.0f)
+#define MOTOR_POT_MAX_POS               (270.0f)
+#define MOTOR_POT_ZERO_RAW              (50)
+#define MOTOR_POT_ALPHA                 (0.20f)
 
 #endif

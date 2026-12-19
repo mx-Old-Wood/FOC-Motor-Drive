@@ -48,6 +48,7 @@ typedef struct
 void Key_Init(void);
 uint8_t Key_GetState(uint8_t KeyIdx);
 uint8_t Key_Check(uint8_t KeyIdx, uint8_t Flag);
+uint8_t Key_TakeEvent(uint8_t KeyIdx);
 void Key_Clear(void);
 void Key_Tick(void);
 

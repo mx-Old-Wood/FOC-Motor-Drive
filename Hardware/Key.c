@@ -82,16 +82,23 @@ uint8_t Key_Check(uint8_t KeyIdx, uint8_t Flag)
     return result;
 }
 
+uint8_t Key_TakeEvent(uint8_t KeyIdx)
+{
+    if (KeyIdx >= KEY_COUNT)
+        return 0U;
+
+    const uint8_t flags = Key[KeyIdx].KeyFlag & (KEY_SINGLE | KEY_DOUBLE | KEY_LONG | KEY_REPEAT);
+    if (flags != 0U)
+        Key[KeyIdx].KeyFlag &= (uint8_t)~flags;
+
+    return flags;
+}
+
 void Key_Clear(void)
 {
-
     for (uint8_t i = 0; i < KEY_COUNT; i++)
     {
-        Key[i].KeyFlag   = 0;
-        Key[i].CurrState  = KEY_RELEASE;
-        Key[i].KeyState   = 0;
-        Key[i].KeyTime    = 0;
-        Key[i].Acc        = 0;
+        Key[i].KeyFlag &= ~0xFF;
     }
 }
 

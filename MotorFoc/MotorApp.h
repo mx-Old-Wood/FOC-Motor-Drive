@@ -10,6 +10,14 @@
 #include "PWM.h"
 #include "Key.h"
 
+typedef enum
+{
+    MOTOR_MODE_ZERO_CAL = 0,                            // 零位标定
+    MOTOR_MODE_CURRENT,                                 // 电流环闭环
+    MOTOR_MODE_SPEED,                                   // 速度环闭环
+    MOTOR_MODE_POSITION                                 // 位置环闭环
+} MOTOR_MODE;
+
 typedef struct
 {
     uint16_t count;                                     // 编码器原始计数
@@ -24,17 +32,20 @@ typedef struct
 
 typedef struct
 {
-    FOC_CURRENT_LOOP current;
-    FOC_SPEED_LOOP speed;
-    Clarke phase;
-    uint32_t tick;
-    uint16_t origin;
-    uint16_t previous;
-    int8_t direction;
-    float rpm;
-    float ref_rpm;
-    float iq_ref;
-    uint16_t stalled;
+    FOC_CURRENT_LOOP current;                           // 电流环(双轴PI与电压限幅)
+    FOC_SPEED_LOOP speed;                               // 速度环(PI与iq限幅)
+    FOC_POSITION_LOOP position;                         // 位置环 PID
+    MOTOR_MODE mode;                                    // 运行模式
+    Clarke phase;                                       // 相电流滤波与Clarke结果
+    uint32_t tick;                                      // 本轮运行拍计数(0=未运行)
+    uint16_t origin;                                    // 本轮起点编码器计数
+    uint16_t previous;                                  // 上一拍编码器计数
+    int8_t direction;                                   // 本轮运行方向(+1/-1)
+    float target_rpm;
+    float rpm;                                          // 低通滤波后的实测转速(rpm)
+    float ref_rpm;                                      // 斜坡限制后的给定转速(rpm)
+    float iq_ref;                                       // 速度环输出的q轴电流给定(A)
+    uint16_t stalled;                                   // 堵转持续拍计数
 } MOTOR_DRIVE;
 
 void MotorApp_Init(void);

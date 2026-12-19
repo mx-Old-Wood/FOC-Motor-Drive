@@ -3,6 +3,8 @@
 static FOC_ALIGN align;
 static MOTOR_DRIVE drive;
 static uint8_t bias_ready;
+static uint8_t use_pot = 0;
+static float pot_ratio;
 static float offset_u, offset_w;
 static float feedback_bias_u, feedback_bias_w;
 static const float amp_per_count = BOARD_ADC_VREF_V / (BOARD_ADC_FULL_SCALE * BOARD_CURRENT_GAIN_VA);
@@ -52,11 +54,26 @@ static void Motor_EnterFault(void)
 
 static void MotorData_Measure(MOTOR_INPUT *input, const ADC_CURRENT_SAMPLE *sample)
 {
-    static float filtered_peak;
     static uint8_t previous_over;
+    static float filtered_peak;
+    static float filtered_vbus;
+    const float v1 = sample->vbus1 * volt_per_count;
+    const float v2 = sample->vbus2 * volt_per_count;
+    const uint8_t bus_ok = sample->vbus_ready && v1 >= BOARD_VBUS_PROTECT_MIN_V && v1 <= BOARD_VBUS_PROTECT_MAX_V && v2 >= BOARD_VBUS_PROTECT_MIN_V && v2 <= BOARD_VBUS_PROTECT_MAX_V;
+
+    if (bus_ok)
+    {
+        const float vbus_raw = 0.5f * (v1 + v2);
+        if (filtered_vbus == 0.0f)
+            filtered_vbus = vbus_raw;
+        else
+            filtered_vbus = LowPass_Update(filtered_vbus, vbus_raw, 0.05f);
+    }
+    else
+        filtered_vbus = 0.0f;
 
     input -> count = Encoder_GetCount();
-    input -> vbus = (float)AD_GetValue(Ubus) * volt_per_count;
+    input -> vbus = filtered_vbus;
 
     input -> iu = ((float)sample -> raw_u - offset_u) * amp_per_count;
     input -> iw = ((float)sample -> raw_w - offset_w) * amp_per_count;
@@ -74,7 +91,19 @@ static void MotorData_Measure(MOTOR_INPUT *input, const ADC_CURRENT_SAMPLE *samp
     previous_over = input -> i_peak > MOTOR_OC_FILTERED_A;
     input -> over = raw_fast || avg_fast || sustained;
 
-    input -> drive_ok = input -> vbus >= BOARD_VBUS_PROTECT_MIN_V && input -> vbus <= BOARD_VBUS_PROTECT_MAX_V && !input -> over;
+    input -> drive_ok = bus_ok && !input -> over;
+}
+
+static uint8_t Motor_MeasureSpeed(uint16_t count)
+{
+    const int32_t delta = CountDelta(count, drive.previous);
+    const float raw_rpm = (float)delta * (60.0f * FOC_SPEED_FREQ_HZ / ENCODER_COUNTS_PER_REV);
+    drive.previous = count;
+
+    if (fabsf(raw_rpm) > MOTOR_SPEED_TRIP_RPM)
+        return 0;
+    drive.rpm = LowPass_Update(drive.rpm, raw_rpm, FOC_SPEED_FILTER_ALPHA);
+    return 1;
 }
 
 static uint8_t Motor_ApplyPwm(SVPWM *pwm, float vbus, uint32_t tick)
@@ -114,27 +143,31 @@ static uint8_t Motor_UpdateCurrent(const MOTOR_INPUT *input, float id_ref, float
     return Motor_ApplyPwm(&pwm, input -> vbus, ++drive.tick);
 }
 
-static uint8_t Motor_UpdateSpeed(uint16_t count, float target_rpm)
+static uint8_t Motor_UpdateSpeed(float target_rpm, float measured_rpm)
 {
-    const int32_t delta = CountDelta(count, drive.previous);
-    const float sample_hz = (float)FOC_SPEED_FREQ_HZ;
-    const float step = FOC_SPEED_ACCEL_RPM_S / sample_hz;
-    const float raw_rpm = (float)delta * (60.0f * sample_hz / ENCODER_COUNTS_PER_REV);
-    drive.previous = count;
-    drive.rpm = LowPass_Update(drive.rpm, raw_rpm, FOC_SPEED_FILTER_ALPHA);
-
-    if (fabsf(raw_rpm) > MOTOR_SPEED_TRIP_RPM)
-        return 0;
+    const float step = FOC_SPEED_ACCEL_RPM_S / (float)FOC_SPEED_FREQ_HZ;
     drive.ref_rpm += limit_value(target_rpm - drive.ref_rpm, step, -step);
     
-    if (fabsf(drive.ref_rpm) > MOTOR_STALL_REF_RPM && fabsf(drive.rpm) < MOTOR_STALL_MIN_RPM)
+    if (fabsf(drive.ref_rpm) > MOTOR_STALL_REF_RPM && fabsf(measured_rpm) < MOTOR_STALL_MIN_RPM)
     {
         if (++drive.stalled >= FOC_MS_TO_TICKS(MOTOR_STALL_MS) / FOC_SPEED_DIVIDER)
             return 0;
     }
     else
         drive.stalled = 0U;
-    drive.iq_ref = FOC_SpeedLoopUpdate(&drive.speed, drive.ref_rpm, drive.rpm);
+    drive.iq_ref = FOC_SpeedLoopUpdate(&drive.speed, drive.ref_rpm, measured_rpm);
+    return 1;
+}
+
+static uint8_t Motor_UpdatePosition(float target_deg, uint16_t count)
+{
+    const int32_t travel = CountDelta(count, drive.origin);  
+    const int32_t limit = (int32_t)MOTOR_TRAVEL_LIMIT_COUNTS;
+    const float deg_per_count = 360.0f / (float)ENCODER_COUNTS_PER_REV;
+    const float measured_deg = travel * deg_per_count;
+    if (travel <= -limit || travel >= limit)
+        return 0;
+    drive.target_rpm = FOC_PositionLoopUpdate(&drive.position, target_deg, measured_deg);
     return 1;
 }
 
@@ -190,104 +223,194 @@ static uint8_t Motor_UpdateIdleBias(const MOTOR_INPUT *input, const ADC_CURRENT_
     return 1;
 }
 
-static int8_t Motor_SelectDirection(const MOTOR_INPUT *input)
+static void Motor_ShowMode(void)
 {
-    static uint16_t anchor;
-    static uint32_t released;
-    static int8_t selected;
-    static int8_t next = 1;
-
-    const uint8_t start = Key_GetState(KEY1);
-    const uint8_t select = Key_GetState(KEY2);
-    const int32_t move = CountDelta(input -> count, anchor);
-
-    if (Key_GetState(KEY3) || (start && select) || input -> filtered_i_peak > MOTOR_OC_IDLE_A || move < -FOC_ALIGN_STABLE_COUNTS || move > FOC_ALIGN_STABLE_COUNTS)
+    if (drive.direction == 0)
     {
-        if (selected)
+        LED_Set(WHITE);
+        return;
+    }
+    switch (drive.mode)
+    {
+        case MOTOR_MODE_CURRENT:
+            LED_Set(CYAN);
+            break;
+        case MOTOR_MODE_SPEED:
+            LED_Set(GREEN);
+            break;
+        case MOTOR_MODE_POSITION:
+            LED_Set(PURPLE);
+            break;
+        default:
             LED_Set(WHITE);
-        selected = 0;
-        released = 0U;
-        anchor = input -> count;
-        return 0;
+            break;
     }
-
-    if (released < FOC_MS_TO_TICKS(MOTOR_KEY_RELEASE_MS))
-    {
-        if (!released)
-            anchor = input -> count;
-
-        released = (start || select) ? 0U : released + 1U;
-        return 0;
-    }
-    if (select && Key_Check(KEY2, KEY_HOLD))
-    {
-        released = 0U;
-        selected = next;
-        next = -next;
-
-        LED_Set(selected > 0 ? CYAN : PURPLE);
-    }
-    if (!selected || !start || !Key_Check(KEY1, KEY_HOLD) || input -> i_peak > MOTOR_OC_FILTERED_A)
-        return 0;
-
-    const int8_t direction = selected;
-    selected = 0;
-    released = 0U;
-
-    return direction;  
 }
 
-static void Motor_RunSpeed(const MOTOR_INPUT *input)
+static uint8_t Motor_ReadPot(float alpha)
 {
-    if (drive.tick == 0U)
+    const int16_t raw = AD_GetValue(POT);
+    if (raw < 0 || raw >= (int32_t)BOARD_ADC_FULL_SCALE)
+        return 0;
+    const float ratio = raw <= MOTOR_POT_ZERO_RAW ? 0.0f : (float)(raw - MOTOR_POT_ZERO_RAW) / (BOARD_ADC_FULL_SCALE - 1.0f - MOTOR_POT_ZERO_RAW);
+    pot_ratio = LowPass_Update(pot_ratio, ratio, alpha);
+    if (ratio == 0.0f && pot_ratio < 0.002f)
+        pot_ratio = 0.0f;
+    return 1;
+}
+
+static uint8_t Motor_KeyTask(const MOTOR_INPUT *input)
+{
+    static uint16_t anchor;
+    static uint32_t stable_ticks;
+    static uint8_t anchor_valid;
+    const uint8_t key1 = Key_Check(KEY1, KEY_DOWN);
+    const uint8_t key2 = Key_TakeEvent(KEY2) & (KEY_SINGLE | KEY_DOUBLE | KEY_LONG);
+    const uint32_t stable_target = FOC_MS_TO_TICKS(MOTOR_START_STABLE_MS);
+
+    if (!anchor_valid)
     {
-        const int8_t direction = Motor_SelectDirection(input);
-
-        if (direction == 0)
-            return;
-
-        drive = (MOTOR_DRIVE){0};
-        drive.direction = direction;
-        drive.origin = drive.previous = input -> count;
-
-        FOC_CurrentLoopInit(&drive.current, 0.0f, 0.0f);
-        FOC_SpeedLoopInit(&drive.speed);
-        LED_Set(BLUE);
+        anchor = input -> count;
+        stable_ticks = 0U;
+        anchor_valid = 1U;
     }
-    else
-    {
-        // 以本轮指令方向为正，正反转共用同一组行程限制。
-        const int32_t travel = drive.direction * CountDelta(input -> count, drive.origin);
-        const uint32_t run_ticks = FOC_MS_TO_TICKS(MOTOR_SPEED_RUN_MS);
-        const uint32_t stop_ticks = FOC_MS_TO_TICKS(MOTOR_SPEED_STOP_MS);
+    const int32_t move = CountDelta(input -> count, anchor);
+    const uint8_t steady = (move >= -FOC_ALIGN_STABLE_COUNTS && move <=  FOC_ALIGN_STABLE_COUNTS);
+    const uint8_t high = input -> filtered_i_peak > MOTOR_OC_IDLE_A;
 
-        if (travel < -(int32_t)MOTOR_REVERSE_LIMIT_COUNTS ||
-            travel >= (int32_t)MOTOR_TRAVEL_LIMIT_COUNTS ||
-            (drive.tick == run_ticks && travel < (int32_t)MOTOR_START_MIN_COUNTS))
+    if (!steady || high || (stable_ticks < stable_target && Key_GetState(KEY2)))
+    {
+        if (stable_ticks == stable_target)
+            LED_Set(YELLOW);
+        anchor = input -> count;
+        stable_ticks = 0U;
+        Key_Clear();
+        return 0;
+    }
+    if (stable_ticks < stable_target)
+    {
+        if (++stable_ticks == stable_target)
+            Motor_ShowMode();
+        return 0;
+    }
+    switch (key2)
+    {
+        case KEY_SINGLE:
+            drive.mode++;
+            if (drive.mode > MOTOR_MODE_POSITION)
+                drive.mode = MOTOR_MODE_CURRENT;
+            break;
+        case KEY_DOUBLE:
+            if (drive.direction == 0)
+            {
+                drive.direction = 1;
+                break;
+            }
+            drive.direction = -drive.direction;
+            break;
+        case KEY_LONG:
+            use_pot ^= 1;
+            LED_Set(use_pot ? YELLOW : WHITE);
+            return 0;
+        default:
+            break;
+    }
+    if (key2 || Key_Check(KEY2, KEY_UP))
+        Motor_ShowMode();
+    if (!key1 || key2 || Key_GetState(KEY2))
+         return 0U;
+    if (drive.direction == 0 || input->drive_ok == 0U || drive.mode < MOTOR_MODE_CURRENT || drive.mode > MOTOR_MODE_POSITION)
+        return 0U;
+
+    stable_ticks = 0U;
+    anchor_valid = 0U;
+    return 1U;
+}
+
+static void Motor_Start(const MOTOR_INPUT *input)
+{
+    const int8_t direction = drive.direction;
+    const MOTOR_MODE mode = drive.mode;
+
+    drive = (MOTOR_DRIVE){0};
+    drive.direction = direction;
+    drive.mode = mode;
+    drive.origin = drive.previous = input->count;
+
+    if (use_pot && !Motor_ReadPot(1.0f))
+    {
+        Motor_EnterFault();
+        return;
+    }
+    FOC_CurrentLoopInit(&drive.current, 0.0f, 0.0f);
+    FOC_SpeedLoopInit(&drive.speed);
+    FOC_PositionLoopInit(&drive.position);
+    if (!Motor_UpdateCurrent(input, 0.0f, 0.0f))
+    {
+        Motor_EnterFault();
+        return;
+    }
+    LED_Set(BLUE);
+}
+
+static void Motor_Stop(void)
+{
+    PWM_SetZeroVector();
+    drive.tick = 0U;
+    drive.iq_ref = 0.0f;
+    LED_Set(WHITE);
+}
+
+
+static void Motor_RunMode(const MOTOR_INPUT *input)
+{
+    const uint8_t speed_due = (drive.tick % FOC_SPEED_DIVIDER == 0);
+    const uint8_t position_due = (drive.tick % FOC_POSITION_DIVIDER == 0);
+
+    if (use_pot && position_due && !Motor_ReadPot(MOTOR_POT_ALPHA))
+    {
+        Motor_EnterFault();
+        return;
+    }
+    if (speed_due && !Motor_MeasureSpeed(input -> count))
+    {
+        Motor_EnterFault();
+        return;
+    }
+    switch (drive.mode)
+    {
+        case MOTOR_MODE_CURRENT:
+            drive.iq_ref = drive.direction * MOTOR_POT_MAX_CUR *  (use_pot ? pot_ratio : 1.0f);
+            break;
+        case MOTOR_MODE_SPEED:
+            if (speed_due)
+            {
+                const float rpm = use_pot ? pot_ratio * MOTOR_POT_MAX_RPM : MOTOR_SPEED_DEFAULT_RPM;
+                drive.target_rpm = drive.direction * rpm;
+            }
+            break;
+        case MOTOR_MODE_POSITION:
+            if (position_due)
+            {
+                const float scale = use_pot ? pot_ratio : 1.0f;
+                const float target_deg = drive.direction * scale * MOTOR_POT_MAX_POS;
+                if (!Motor_UpdatePosition(target_deg, input->count))
+                {
+                    Motor_EnterFault();
+                    return;
+                }
+            }
+            break;
+        default: 
+            Motor_Stop();
+            return;
+    }
+    if (drive.mode != MOTOR_MODE_CURRENT && speed_due)      
+    {                                                       
+        if (!Motor_UpdateSpeed(drive.target_rpm, drive.rpm))
         {
             Motor_EnterFault();
             return;
-        }
-
-        if (!Key_GetState(KEY1) || Key_GetState(KEY2) || Key_GetState(KEY3) ||
-            drive.tick >= run_ticks + stop_ticks)
-        {
-            PWM_SetZeroVector();
-            drive.tick = 0U;
-            drive.iq_ref = 0.0f;
-            LED_Set(WHITE);
-            return;
-        }
-        if (drive.tick % FOC_SPEED_DIVIDER == 0U)
-        {
-            const float target = drive.tick < run_ticks
-                               ? drive.direction * MOTOR_SPEED_DEFAULT_RPM : 0.0f;
-
-            if (!Motor_UpdateSpeed(input -> count, target))
-            {
-                Motor_EnterFault();
-                return;
-            }
         }
     }
     if (!Motor_UpdateCurrent(input, 0.0f, drive.iq_ref))
@@ -301,11 +424,12 @@ void MotorApp_Init(void)
     // 本板 TIM5 时钟为 84 MHz，普通睡眠期间保持计数。
     RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM5, ENABLE);
     RCC_APB1PeriphClockLPModeCmd(RCC_APB1Periph_TIM5, ENABLE);
-    TIM5->PSC = 0U;
-    TIM5->ARR = 0xFFFFFFFFU;
-    TIM5->EGR = TIM_EGR_UG;
-    TIM5->CR1 = TIM_CR1_CEN;
+    TIM5 -> PSC = 0U;
+    TIM5 -> ARR = 0xFFFFFFFFU;
+    TIM5 -> EGR = TIM_EGR_UG;
+    TIM5 -> CR1 = TIM_CR1_CEN;
 
+    drive.mode = MOTOR_MODE_CURRENT;
     CalibrateCurrentOffset();
 }
 
@@ -327,11 +451,10 @@ void MotorApp_Update(const ADC_CURRENT_SAMPLE *sample)
     MotorData_Measure(&input, sample);
 
     const uint8_t active = align.state == FOC_ALIGN_RUNNING || drive.tick != 0U;
-    const uint8_t enabled = (PWM_TIM->BDTR & TIM_BDTR_MOE) != 0U;
+    const uint8_t enabled = (PWM_TIM -> BDTR & TIM_BDTR_MOE) != 0U;
     const uint8_t bad_period = period < MOTOR_TIM5_MIN_TICKS || period > MOTOR_TIM5_MAX_TICKS;
 
-    if (active != enabled || (active && bad_period) ||
-        (align.state != FOC_ALIGN_IDLE && !input.drive_ok))
+    if (active != enabled || (active && bad_period) || (align.state != FOC_ALIGN_IDLE && !input.drive_ok))
     {
         Motor_EnterFault();
         return;
@@ -348,15 +471,18 @@ void MotorApp_Update(const ADC_CURRENT_SAMPLE *sample)
             return;
         input.iu -= feedback_bias_u;
         input.iw -= feedback_bias_w;
-        Motor_RunSpeed(&input);
-        return;
-    }
-
-    if (Key_Check(KEY3, KEY_HOLD))
-    {
-        PWM_SetZeroVector();
-        align.state = FOC_ALIGN_STOPPED;
-        LED_Set(NONE);
+        if (drive.tick == 0U)
+        {
+            if (Motor_KeyTask(&input))
+                Motor_Start(&input);
+            return;
+        }
+        if (Key_Check(KEY1, KEY_DOWN))
+        {
+            Motor_Stop();
+            return;
+        }
+        Motor_RunMode(&input);
         return;
     }
 
@@ -365,8 +491,7 @@ void MotorApp_Update(const ADC_CURRENT_SAMPLE *sample)
         const uint16_t move = (uint16_t)(input.count - anchor);
         const uint32_t stable_target = FOC_MS_TO_TICKS(600U);
 
-        if (!input.drive_ok || Key_GetState(KEY1) || Key_GetState(KEY2) ||
-            (move > FOC_ALIGN_STABLE_COUNTS && move < 65536U - FOC_ALIGN_STABLE_COUNTS))
+        if (!input.drive_ok || Key_GetState(KEY1) || Key_GetState(KEY2) || (move > FOC_ALIGN_STABLE_COUNTS && move < 65536U - FOC_ALIGN_STABLE_COUNTS))
         {
             anchor = input.count;
             stable_ticks = 0;
@@ -399,7 +524,7 @@ void MotorApp_Update(const ADC_CURRENT_SAMPLE *sample)
             return;
         case FOC_ALIGN_DONE:
             PWM_SetZeroVector();
-            LED_Set(GREEN);
+            LED_Set(YELLOW);
             return;
         case FOC_ALIGN_STOPPED:
             PWM_SetZeroVector();

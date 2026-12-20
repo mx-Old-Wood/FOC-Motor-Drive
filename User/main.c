@@ -35,6 +35,10 @@ int main(void)
 	CoreDebug -> DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
 	DWT -> CYCCNT = 0;
 	DWT -> CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+	
+	uint32_t last_vofa_send = last;
+	MOTOR_VOFA_DATA sent_data;
+	float data[8];
 
 	while(1)
 	{
@@ -43,6 +47,23 @@ int main(void)
 		{
 			last += elapsed - elapsed % VOFA_PERIOD_TICKS;
 			VOFA_Process();//处理VOFA串口接收数据
+		
+			if ((uint32_t)(last - last_vofa_send) >= VOFA_PERIOD_TICKS * 10U)  // 10ms 发一帧，约 100Hz
+			{
+				last_vofa_send = last;
+
+				MotorAPP_Get_VOFA_Data(&sent_data);
+				data[0] = sent_data.rpm;
+				data[1] = sent_data.ref_rpm;
+				data[2] = sent_data.iq_ref;
+				data[3] = sent_data.iq;
+				data[4] = sent_data.id;
+				data[5] = sent_data.vq;
+				data[6] = (float)sent_data.mode;
+				data[7] = (float)sent_data.fault;
+
+				VOFA(data, 8);
+			}
 		}
 		
 		__DSB();

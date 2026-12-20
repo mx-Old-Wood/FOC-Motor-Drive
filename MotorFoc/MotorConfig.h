@@ -81,11 +81,6 @@
 
 /* ================= 速度给定 ================= */
 #define MOTOR_SPEED_DEFAULT_RPM         (30.0f)                             // 当前空载短测固定转速 (rpm)，KEY2 选向
-#define MOTOR_SPEED_MIN_RPM             (10.0f)
-#define MOTOR_SPEED_MAX_RPM             (30.0f)
-
-/* ================= 按键控制 ================= */
-#define MOTOR_KEY_RELEASE_MS            (250U)                              // 选向或启动前的松键时间 (ms)
 
 /* ================= 控制周期监测 ================= */
 #define MOTOR_TIM5_CLOCK_HZ             (84000000U)                         // TIM5 计数时钟 (Hz)
@@ -96,8 +91,6 @@
 
 /* ================= 空载短测保护 ================= */
 #define MOTOR_START_STABLE_MS           (250U)                              // 启动前要求转子连续静止的时间 (ms)
-#define MOTOR_SPEED_STOP_MS             (250U)                              // 给定回零到关闭 PWM (ms)
-#define MOTOR_START_MIN_COUNTS          (100)                               // 给定开始回零时的最小正向净位移 (格)
 #define MOTOR_TRAVEL_LIMIT_COUNTS       (ENCODER_COUNTS_PER_REV)            // 沿指令方向达到该格数时保护停机
 
 /* ================= 电位器给定 ================= */

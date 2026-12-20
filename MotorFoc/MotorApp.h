@@ -48,6 +48,20 @@ typedef struct
     uint16_t stalled;                                   // 堵转持续拍计数
 } MOTOR_DRIVE;
 
+typedef struct
+{
+    uint8_t mode;                                       // 当前运行模式
+    uint8_t fault;                                      // 故障标志
+    float rpm;                                          // 实测转速
+    float ref_rpm;                                      // 斜坡后给定转速
+    float iq_ref;                                       // q轴电流给定
+    float id;                                           // d轴实测电流
+    float iq;                                           // q轴实测电流
+    float vq;                                           // q轴电压(PI限幅前输出)
+} MOTOR_VOFA_DATA;
+
+void MotorAPP_Get_VOFA_Data(MOTOR_VOFA_DATA *out);
+
 void MotorApp_Init(void);
 void MotorApp_Update(const ADC_CURRENT_SAMPLE *sample);
 

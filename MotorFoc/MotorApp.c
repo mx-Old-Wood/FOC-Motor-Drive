@@ -417,6 +417,31 @@ static void Motor_RunMode(const MOTOR_INPUT *input)
         Motor_EnterFault();
 }
 
+/**
+  *  @brief		获取VOFA调试数据快照
+  *  @param		out: 输出数据结构指针
+  *  @retval	无
+  *  @memo		关中断保证数据一致
+  **/
+
+void MotorAPP_Get_VOFA_Data(MOTOR_VOFA_DATA *out)
+{
+    if (out == NULL)
+        return;
+
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    out -> mode = (uint8_t)drive.mode;
+    out -> fault = (align.state == FOC_ALIGN_FAULT) ? 1U : 0U;
+    out -> rpm = drive.rpm;
+    out -> ref_rpm = drive.ref_rpm;
+    out -> iq_ref = drive.iq_ref;
+    out -> id = drive.current.id_pi.actual;
+    out -> iq = drive.current.iq_pi.actual;
+    out -> vq = drive.current.iq_pi.out;
+    __set_PRIMASK(primask);
+}
+
 void MotorApp_Init(void)
 {
     PWM_SetZeroVector();

@@ -23,14 +23,14 @@
 #define BOARD_VBUS_PROTECT_MAX_V        (13.5f)                             // 母线过压保护电压 (V)
 
 /* ================= 电压开环零位标定 ================= */
-#define FOC_ALIGN_ALPHA_VOLTAGE         (0.90f)                             // ±α吸附电压 V
+#define FOC_ALIGN_ALPHA_VOLTAGE         (0.90f)                             // α轴(+α)吸附电压 (V)
 #define FOC_ALIGN_BETA_VOLTAGE          (0.90f)                             // ±β吸附电压 V
 
 #define FOC_ALIGN_RAMP_MS               (200U)                              // 软启动或换轴时间
 #define FOC_ALIGN_HOLD_MS               (1000U)                             // 每段吸附保持时间
 #define FOC_ALIGN_STABLE_MS             (50U)                               // 静止检查时间
 
-#define FOC_ALIGN_BETA_TOL_PERCENT      (20U)                               // β轴跨距允许误差 %
+#define FOC_ALIGN_BETA_TOL_PERCENT      (20U)                               // β轴跨距允许误差
 #define FOC_ALIGN_MIN_RESPONSE_COUNTS   (5)                                 // 最小响应位移
 #define FOC_ALIGN_REPEAT_COUNTS         (16)                                // 重复吸附允许偏差
 #define FOC_ALIGN_STABLE_COUNTS         (4)                                 // 静止允许漂移

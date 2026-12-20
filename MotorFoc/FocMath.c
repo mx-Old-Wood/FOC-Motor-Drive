@@ -1,10 +1,24 @@
 #include "FocMath.h"
 
+/**
+  *  @brief		Clarke变换
+  *  @param		value: 含三相电流与alpha/beta输出的结构
+  *  @retval	无
+  *  @memo		输入Iu/Iv/Iw,输出Alpha/Beta
+  **/
+
 void ClarkeCale(M_Clarke value)
 {
     value -> Alpha = value -> Iu;                                                           // IA = 2/3(Iu - 0.5Iv - 0.5Iw)
     value -> Beta = (value->Iu + 2.0f * value->Iv) * 0.577350269f;                          // IB = 2/3(√3/2 * Iv - √3/2 * Iw)
 }
+
+/**
+  *  @brief		Park变换
+  *  @param		value: 含alpha/beta、角度与dq输出的结构
+  *  @retval	无
+  *  @memo		使用Theta变换到Ds/Qs
+  **/
 
 void ParkCale(M_Park value)
 {
@@ -12,11 +26,25 @@ void ParkCale(M_Park value)
     value -> Qs = arm_cos_f32(value -> Theta) * value -> Beta - arm_sin_f32(value -> Theta) * value -> Alpha;
 }
 
+/**
+  *  @brief		反Park变换
+  *  @param		value: 含dq、角度与alpha/beta输出的结构
+  *  @retval	无
+  *  @memo		使用Theta变换到Alpha/Beta
+  **/
+
 void IParkCale(M_IPark value)
 {
     value -> Alpha = arm_cos_f32(value -> Theta) * value -> Ds - arm_sin_f32(value -> Theta) * value -> Qs;
     value -> Beta = arm_sin_f32(value -> Theta) * value -> Ds + arm_cos_f32(value -> Theta) * value -> Qs;
 }
+
+/**
+  *  @brief		计算SVPWM三相占空比
+  *  @param		value: 含alpha/beta电压与占空比输出, Vbus: 母线电压
+  *  @retval	1=成功, 0=失败
+  *  @memo		电压超限或母线无效时返回0
+  **/
 
 int SvpwmCale(M_SVPWM value, float Vbus)
 {

@@ -6,12 +6,26 @@ static u32 fac_ms=0;
 // SysTick LOAD寄存器是24位，最大值为0xFFFFFF = 16777215
 #define SYSTICK_LOAD_MAX    0xFFFFFFUL
 
+/**
+  *  @brief		初始化SysTick延时函数
+  *  @param		SYSCLK: 系统主频(MHz)
+  *  @retval	无
+  *  @memo		使用HCLK/8作为时基
+  **/
+
 void Delay_Init(u8 SYSCLK)
 {
     SysTick_CLKSourceConfig(SysTick_CLKSource_HCLK_Div8);
     fac_us=SYSCLK/8;
     fac_ms=fac_us*1000;
 }
+
+/**
+  *  @brief		微秒级阻塞延时
+  *  @param		nus: 延时微秒数
+  *  @retval	无
+  *  @memo		超长延时自动分段
+  **/
 
 void Delay_us(u32 nus)
 {
@@ -46,6 +60,13 @@ void Delay_us(u32 nus)
         SysTick->VAL = 0X00;
     }
 }
+
+/**
+  *  @brief		毫秒级阻塞延时
+  *  @param		nms: 延时毫秒数
+  *  @retval	无
+  *  @memo		阻塞等待,期间不执行其他任务
+  **/
 
 void Delay_ms(u16 nms)
 {

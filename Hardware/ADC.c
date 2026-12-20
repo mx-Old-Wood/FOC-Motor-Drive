@@ -22,6 +22,13 @@ static volatile uint16_t AD_Value[ADC_CHANNEL_COUNT];
 static volatile ADC_CURRENT_SAMPLE AD_CurrentSample;
 static ADC_CURRENT_CALLBACK volatile current_callback;
 
+/**
+  *  @brief		初始化ADC规则组DMA
+  *  @param		无
+  *  @retval	无
+  *  @memo		仅由AD_Init调用
+  **/
+
 static void AD_DMAInit(void)
 {
     RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_DMA2, ENABLE);
@@ -44,6 +51,13 @@ static void AD_DMAInit(void)
     DMA_Cmd(DMA2_Stream0, ENABLE);
 }
 
+/**
+  *  @brief		初始化ADC2注入组母线采样
+  *  @param		无
+  *  @retval	无
+  *  @memo		与ADC1注入组同步触发
+  **/
+
 static void AD_InitBusInjected(void)
 {
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_ADC2, ENABLE);
@@ -65,6 +79,13 @@ static void AD_InitBusInjected(void)
     ADC_ExternalTrigInjectedConvEdgeConfig(ADC2, ADC_ExternalTrigInjecConvEdge_Rising);
     ADC_Cmd(ADC2, ENABLE);
 }
+
+/**
+  *  @brief		初始化ADC、DMA与采样中断
+  *  @param		无
+  *  @retval	无
+  *  @memo		采样结果由ADC中断回调输出
+  **/
 
 void AD_Init(void)
 {
@@ -130,6 +151,13 @@ void AD_Init(void)
     ADC_SoftwareStartConv(ADC_USED);
 }
 
+/**
+  *  @brief		获取规则组通道ADC值
+  *  @param		channel: ADC通道编号
+  *  @retval	对应通道ADC值,越界返回-1
+  *  @memo		无
+  **/
+
 int16_t AD_GetValue(ADC_CHANNEL_ID channel)
 {
     if ((uint32_t)channel >= (uint32_t)ADC_CHANNEL_COUNT)
@@ -137,6 +165,13 @@ int16_t AD_GetValue(ADC_CHANNEL_ID channel)
 
     return (uint16_t)AD_Value[channel];
 }
+
+/**
+  *  @brief		获取最近一次注入采样快照
+  *  @param		无
+  *  @retval	ADC采样快照
+  *  @memo		关中断拷贝,可在主循环调用
+  **/
 
 ADC_CURRENT_SAMPLE AD_GetCurrentSample(void)
 {
@@ -149,11 +184,25 @@ ADC_CURRENT_SAMPLE AD_GetCurrentSample(void)
     return sample;
 }
 
+/**
+  *  @brief		设置ADC采样完成回调
+  *  @param		callback: 回调函数指针
+  *  @retval	无
+  *  @memo		在ADC中断中调用回调
+  **/
+
 void AD_SetCurrentCallback(ADC_CURRENT_CALLBACK callback)
 {
     __DMB();
     current_callback = callback;
 }
+
+/**
+  *  @brief		ADC注入转换完成中断
+  *  @param		无
+  *  @retval	无
+  *  @memo		由TIM1_TRGO触发,优先级最高
+  **/
 
 void ADC_IRQHandler(void)
 {

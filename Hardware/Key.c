@@ -17,6 +17,13 @@ static const Key_GPIO Key_GPIO_List[KEY_COUNT] =
     [KEY_POWER] = {RCC_AHB1Periph_GPIOB, GPIOB, GPIO_Pin_11},
 };
 
+/**
+  *  @brief		初始化按键GPIO与扫描定时器
+  *  @param		无
+  *  @retval	无
+  *  @memo		使用TIM2提供扫描时基
+  **/
+
 void Key_Init(void)
 {
     uint32_t GPIO_Rcc = 0;
@@ -56,6 +63,13 @@ void Key_Init(void)
     TIM_Cmd(KEY_TIM, ENABLE);
 }
 
+/**
+  *  @brief		读取按键当前状态
+  *  @param		KeyIdx: 按键编号
+  *  @retval	KEY_PRESSED或KEY_RELEASE,越界返回0
+  *  @memo		无
+  **/
+
 uint8_t Key_GetState(uint8_t KeyIdx)
 {
     if (KeyIdx >= KEY_COUNT)
@@ -65,6 +79,13 @@ uint8_t Key_GetState(uint8_t KeyIdx)
 
     return KEY_RELEASE;
 }
+
+/**
+  *  @brief		检查并清除按键事件标志
+  *  @param		KeyIdx: 按键编号, Flag: 事件标志
+  *  @retval	1=事件发生, 0=未发生
+  *  @memo		KEY_HOLD标志不清除
+  **/
 
 uint8_t Key_Check(uint8_t KeyIdx, uint8_t Flag)
 {
@@ -82,6 +103,13 @@ uint8_t Key_Check(uint8_t KeyIdx, uint8_t Flag)
     return result;
 }
 
+/**
+  *  @brief		原子读取并清除全部按键事件
+  *  @param		KeyIdx: 按键编号
+  *  @retval	本次事件标志位掩码
+  *  @memo		避免逐位查询漏事件
+  **/
+
 uint8_t Key_TakeEvent(uint8_t KeyIdx)
 {
     if (KeyIdx >= KEY_COUNT)
@@ -94,6 +122,13 @@ uint8_t Key_TakeEvent(uint8_t KeyIdx)
     return flags;
 }
 
+/**
+  *  @brief		清除所有按键事件标志
+  *  @param		无
+  *  @retval	无
+  *  @memo		不清除按键状态机
+  **/
+
 void Key_Clear(void)
 {
     for (uint8_t i = 0; i < KEY_COUNT; i++)
@@ -101,6 +136,13 @@ void Key_Clear(void)
         Key[i].KeyFlag &= ~0xFF;
     }
 }
+
+/**
+  *  @brief		按键扫描与消抖状态机
+  *  @param		无
+  *  @retval	无
+  *  @memo		由TIM2更新中断调用
+  **/
 
 void Key_Tick(void)
 {
@@ -194,6 +236,13 @@ void Key_Tick(void)
 
     }
 }
+
+/**
+  *  @brief		TIM2按键扫描中断入口
+  *  @param		无
+  *  @retval	无
+  *  @memo		清除更新标志后执行扫描
+  **/
 
 void KEY_ISR(void)
 {

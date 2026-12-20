@@ -18,48 +18,48 @@
 
 typedef struct
 {
-    PID_Pos id_pi;              // d轴电流环PI控制器(id→vd)
-    PID_Pos iq_pi;              // q轴电流环PI控制器(iq→vq)
-    float vd_limit;             // d轴电压输出限幅(V)
-    float vq_limit;             // q轴电压输出限幅(V)
+    PID_Pos id_pi;                  // d轴电流环PI控制器(id→vd)
+    PID_Pos iq_pi;                  // q轴电流环PI控制器(iq→vq)
+    float vd_limit;                 // d轴电压输出限幅(V)
+    float vq_limit;                 // q轴电压输出限幅(V)
 } FOC_CURRENT_LOOP;
 
 typedef struct
 {
-    PID_Pos pi;
-    float iq_limit;
+    PID_Pos pi;                     // 速度环PI控制器(转速→iq)
+    float iq_limit;                 // 输出(iq)限幅(A)
 } FOC_SPEED_LOOP;
 
 typedef struct
 {
-    PID_Pos pid;
-    float speed_limit;          // 输出(转速)限幅 rpm
+    PID_Pos pid;                    // 位置环PID控制器(角度→转速)
+    float speed_limit;              // 输出(转速)限幅(rpm)
 } FOC_POSITION_LOOP;
 
 typedef enum
 {
-    FOC_ALIGN_IDLE = 0,         // 未启动
-    FOC_ALIGN_RUNNING,          // 标定进行中
-    FOC_ALIGN_DONE,             // 标定完成
-    FOC_ALIGN_FAULT,            // 标定失败
-    FOC_ALIGN_STOPPED           // 手动停止
+    FOC_ALIGN_IDLE = 0,             // 未启动
+    FOC_ALIGN_RUNNING,              // 标定进行中
+    FOC_ALIGN_DONE,                 // 标定完成
+    FOC_ALIGN_FAULT,                // 标定失败
+    FOC_ALIGN_STOPPED               // 手动停止(保留,当前未使用)
 } FOC_ALIGN_STATE;
 
 typedef struct
 {
-    FOC_ALIGN_STATE state;      // 零位标定流程状态
-    uint32_t tick;              // 标定拍数计数器
-    int8_t direction;           // +1从+β开始，-1从-β开始
+    FOC_ALIGN_STATE state;          // 零位标定流程状态
+    uint32_t tick;                  // 标定拍数计数器
+    int8_t direction;               // +1从+β开始，-1从-β开始
 
-    uint16_t start_count;       // 标定开始时编码器计数
-    uint16_t stable_count;      // 静止检查基准位置
+    uint16_t start_count;           // 标定开始时编码器计数
+    uint16_t stable_count;          // 静止检查基准位置
 
-    uint16_t beta1_count;        // 第一侧β轴吸附时编码器计数
-    uint16_t alpha_count;        // 第一次α轴吸附时编码器计数
-    uint16_t beta2_count;        // 第二侧β轴吸附时编码器计数
-    uint16_t zero_count;         // 零位标定完成时编码器计数
+    uint16_t beta1_count;           // 第一侧β轴吸附时编码器计数
+    uint16_t alpha_count;           // 第一次α轴吸附时编码器计数
+    uint16_t beta2_count;           // 第二侧β轴吸附时编码器计数
+    uint16_t zero_count;            // 零位标定完成时编码器计数
 
-    uint16_t midpoint_count;     // 两侧β中点，DONE后有效
+    uint16_t midpoint_count;        // 两侧β中点，DONE后有效
 } FOC_ALIGN;
 
 int32_t CountDelta(uint16_t count, uint16_t reference);

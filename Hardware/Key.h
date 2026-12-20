@@ -8,7 +8,7 @@
 #define KEY_TIM_IRQn        TIM2_IRQn                   // Key使用的定时器中断号
 #define KEY_TIM_PERIOD      1000                        // Key使用的定时器周期
 #define KEY_TIM_PRESCALER   84                          // Key使用的定时器预分频值
-#define KEY_ISR             TIM2_IRQHandler             // Key使用的串口中断函数名
+#define KEY_ISR             TIM2_IRQHandler             // Key使用的定时器中断函数名
 
 #define KEY_HOLD            0x01    					//按住
 #define KEY_DOWN            0x02    					//按下
@@ -21,11 +21,11 @@
 #define KEY_PRESSED         1       					//按键按下
 #define KEY_RELEASE         0       					//按键松开
 
-#define KEY_SCAN_TIME       30      					//按键扫描时间
+#define KEY_SCAN_TIME       30      					//按键扫描周期 (ms)
 
 #define KEY_TIME_DOUBLE     180     					//双击判定等待时间
 #define KEY_TIME_LONG       1800    					//长按判定等待时间
-#define KEY_TIME_REPEAT     120     					//重复触发间隔时间
+#define KEY_TIME_REPEAT     120     					//首次重复间隔 (ms),后续递减
 
 typedef enum
 {

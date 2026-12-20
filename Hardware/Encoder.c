@@ -2,6 +2,13 @@
 #include "stm32f4xx.h"                  // Device header
 #include "Encoder.h"
 
+/**
+  *  @brief		初始化编码器GPIO与定时器
+  *  @param		无
+  *  @retval	无
+  *  @memo		使用编码器接口四倍频计数
+  **/
+
 void Encoder_Init(void)
 {
     RCC_AHB1PeriphClockCmd(ENCODER_GPIO_RCC, ENABLE);                                       // 使能编码器GPIO时钟
@@ -37,10 +44,24 @@ void Encoder_Init(void)
     TIM_Cmd(ENCODER_TIM, ENABLE);                                                           // 启动编码器定时器计数
 }
 
+/**
+  *  @brief		获取编码器原始计数
+  *  @param		无
+  *  @retval	定时器原始计数值
+  *  @memo		无
+  **/
+
 uint16_t Encoder_GetRawCount(void)
 {
     return (uint16_t)TIM_GetCounter(ENCODER_TIM);
 }
+
+/**
+  *  @brief		获取方向修正后的编码器计数
+  *  @param		无
+  *  @retval	编码器计数值
+  *  @memo		方向由ENCODER_DIRECTION决定
+  **/
 
 uint16_t Encoder_GetCount(void)
 {

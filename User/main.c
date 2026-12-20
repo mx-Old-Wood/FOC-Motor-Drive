@@ -11,6 +11,12 @@
 #include "ADC.h"
 #include "Key.h"
 
+/**
+  *  @brief		主函数,初始化外设并周期调度VOFA
+  *  @param		无
+  *  @retval	无
+  *  @memo		主循环按TIM5时基处理收发
+  **/
 
 int main(void)
 {

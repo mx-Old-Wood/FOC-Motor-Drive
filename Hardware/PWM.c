@@ -1,6 +1,13 @@
 #include "stm32f4xx.h"                  // Device header
 #include "PWM.h"
 
+/**
+  *  @brief		初始化TIM1三相PWM与ADC触发
+  *  @param		无
+  *  @retval	无
+  *  @memo		初始化后MOE关闭,需单独使能输出
+  **/
+
 void PWM_Init(void)
 {
     RCC_AHB1PeriphClockCmd(PWM_GPIO_RCC, ENABLE);
@@ -68,15 +75,36 @@ void PWM_Init(void)
     TIM_Cmd(PWM_TIM, ENABLE);
 }
 
+/**
+  *  @brief		使能PWM输出
+  *  @param		无
+  *  @retval	无
+  *  @memo		仅在安全条件满足时调用
+  **/
+
 void PWM_OutputEnable(void)
 {
     TIM_CtrlPWMOutputs(PWM_TIM, ENABLE);
 }
 
+/**
+  *  @brief		关闭PWM输出
+  *  @param		无
+  *  @retval	无
+  *  @memo		只关闭MOE,不改变比较值
+  **/
+
 void PWM_OutputDisable(void)
 {
     TIM_CtrlPWMOutputs(PWM_TIM, DISABLE);
 }
+
+/**
+  *  @brief		设置U相比较值
+  *  @param		value: 比较值
+  *  @retval	无
+  *  @memo		超限时自动钳位到最大值
+  **/
 
 void PWM_SetCompare_CH1(uint16_t value)
 {
@@ -85,6 +113,13 @@ void PWM_SetCompare_CH1(uint16_t value)
     TIM_SetCompare1(PWM_TIM, value);
 }
 
+/**
+  *  @brief		设置V相比较值
+  *  @param		value: 比较值
+  *  @retval	无
+  *  @memo		超限时自动钳位到最大值
+  **/
+
 void PWM_SetCompare_CH2(uint16_t value)
 {
     if (value >= PWM_TIM_PERIOD)
@@ -92,12 +127,26 @@ void PWM_SetCompare_CH2(uint16_t value)
     TIM_SetCompare2(PWM_TIM, value);
 }
 
+/**
+  *  @brief		设置W相比较值
+  *  @param		value: 比较值
+  *  @retval	无
+  *  @memo		超限时自动钳位到最大值
+  **/
+
 void PWM_SetCompare_CH3(uint16_t value)
 {
     if (value >= PWM_TIM_PERIOD)
         value = PWM_TIM_PERIOD - 1;
     TIM_SetCompare3(PWM_TIM, value);
 }
+
+/**
+  *  @brief		同时设置三相PWM比较值
+  *  @param		value: 比较值
+  *  @retval	无
+  *  @memo		三相使用同一比较值
+  **/
 
 void PWM_SetCompareAll(uint16_t value)
 {
@@ -107,6 +156,13 @@ void PWM_SetCompareAll(uint16_t value)
     TIM_SetCompare2(PWM_TIM, value);
     TIM_SetCompare3(PWM_TIM, value);
 }
+
+/**
+  *  @brief		输出零矢量并关闭PWM
+  *  @param		无
+  *  @retval	无
+  *  @memo		用于停机或故障保护
+  **/
 
 void PWM_SetZeroVector(void)
 {

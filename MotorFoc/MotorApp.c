@@ -10,6 +10,13 @@ static float feedback_bias_u, feedback_bias_w;
 static const float amp_per_count = BOARD_ADC_VREF_V / (BOARD_ADC_FULL_SCALE * BOARD_CURRENT_GAIN_VA);
 static const float volt_per_count = BOARD_ADC_VREF_V * BOARD_VBUS_DIVIDER / BOARD_ADC_FULL_SCALE;
 
+/**
+  *  @brief		上电校准相电流零点
+  *  @param		无
+  *  @retval	无
+  *  @memo		阻塞约276ms,仅初始化调用
+  **/
+
 static void CalibrateCurrentOffset(void)
 {
     const uint32_t samples = 256U;
@@ -43,6 +50,13 @@ static void CalibrateCurrentOffset(void)
     }
 }
 
+/**
+  *  @brief		进入故障保护状态
+  *  @param		无
+  *  @retval	无
+  *  @memo		关闭PWM并置故障标志
+  **/
+
 static void Motor_EnterFault(void)
 {
     PWM_SetZeroVector();
@@ -51,6 +65,13 @@ static void Motor_EnterFault(void)
     align.state = FOC_ALIGN_FAULT;
     LED_Set(RED);
 }
+
+/**
+  *  @brief		采集电流电压并检测过流
+  *  @param		input: 输出测量结构, sample: ADC原始采样
+  *  @retval	无
+  *  @memo		输出过流与驱动允许标志
+  **/
 
 static void MotorData_Measure(MOTOR_INPUT *input, const ADC_CURRENT_SAMPLE *sample)
 {
@@ -94,6 +115,13 @@ static void MotorData_Measure(MOTOR_INPUT *input, const ADC_CURRENT_SAMPLE *samp
     input -> drive_ok = bus_ok && !input -> over;
 }
 
+/**
+  *  @brief		计算并滤波电机转速
+  *  @param		count: 当前编码器计数
+  *  @retval	1=正常, 0=超速
+  *  @memo		需按速度环周期调用
+  **/
+
 static uint8_t Motor_MeasureSpeed(uint16_t count)
 {
     const int32_t delta = CountDelta(count, drive.previous);
@@ -105,6 +133,13 @@ static uint8_t Motor_MeasureSpeed(uint16_t count)
     drive.rpm = LowPass_Update(drive.rpm, raw_rpm, FOC_SPEED_FILTER_ALPHA);
     return 1;
 }
+
+/**
+  *  @brief		计算SVPWM并写入比较值
+  *  @param		pwm: 电压矢量, vbus: 母线电压, tick: 运行拍数
+  *  @retval	1=输出已使能, 0=失败
+  *  @memo		首拍tick为1时使能MOE
+  **/
 
 static uint8_t Motor_ApplyPwm(SVPWM *pwm, float vbus, uint32_t tick)
 {
@@ -119,6 +154,13 @@ static uint8_t Motor_ApplyPwm(SVPWM *pwm, float vbus, uint32_t tick)
         PWM_OutputEnable();
     return (PWM_TIM->BDTR & TIM_BDTR_MOE) != 0U;
 }
+
+/**
+  *  @brief		执行电流环并更新PWM
+  *  @param		input: 测量输入, id_ref: d轴给定, iq_ref: q轴给定
+  *  @retval	1=正常, 0=失败
+  *  @memo		每次调用递增运行拍计数
+  **/
 
 static uint8_t Motor_UpdateCurrent(const MOTOR_INPUT *input, float id_ref, float iq_ref)
 {
@@ -143,6 +185,13 @@ static uint8_t Motor_UpdateCurrent(const MOTOR_INPUT *input, float id_ref, float
     return Motor_ApplyPwm(&pwm, input -> vbus, ++drive.tick);
 }
 
+/**
+  *  @brief		更新速度环与斜坡给定
+  *  @param		target_rpm: 目标转速, measured_rpm: 实测转速
+  *  @retval	1=正常, 0=堵转
+  *  @memo		含斜坡限速与堵转检测
+  **/
+
 static uint8_t Motor_UpdateSpeed(float target_rpm, float measured_rpm)
 {
     const float step = FOC_SPEED_ACCEL_RPM_S / (float)FOC_SPEED_FREQ_HZ;
@@ -159,6 +208,13 @@ static uint8_t Motor_UpdateSpeed(float target_rpm, float measured_rpm)
     return 1;
 }
 
+/**
+  *  @brief		更新位置环并生成速度给定
+  *  @param		target_deg: 目标角度, count: 编码器计数
+  *  @retval	1=正常, 0=超出行程
+  *  @memo		行程超限时返回0
+  **/
+
 static uint8_t Motor_UpdatePosition(float target_deg, uint16_t count)
 {
     const int32_t travel = CountDelta(count, drive.origin);  
@@ -170,6 +226,13 @@ static uint8_t Motor_UpdatePosition(float target_deg, uint16_t count)
     drive.target_rpm = FOC_PositionLoopUpdate(&drive.position, target_deg, measured_deg);
     return 1;
 }
+
+/**
+  *  @brief		待机时估算并更新电流零偏
+  *  @param		input: 输入测量, sample: ADC原始采样
+  *  @retval	1=正常, 0=零偏超限
+  *  @memo		需转子静止且无按键干扰
+  **/
 
 static uint8_t Motor_UpdateIdleBias(const MOTOR_INPUT *input, const ADC_CURRENT_SAMPLE *sample)
 {
@@ -223,6 +286,13 @@ static uint8_t Motor_UpdateIdleBias(const MOTOR_INPUT *input, const ADC_CURRENT_
     return 1;
 }
 
+/**
+  *  @brief		用LED显示当前运行状态
+  *  @param		无
+  *  @retval	无
+  *  @memo		方向为0时显示白色
+  **/
+
 static void Motor_ShowMode(void)
 {
     if (drive.direction == 0)
@@ -247,6 +317,13 @@ static void Motor_ShowMode(void)
     }
 }
 
+/**
+  *  @brief		读取并滤波电位器给定
+  *  @param		alpha: 低通滤波系数
+  *  @retval	1=成功, 0=ADC值无效
+  *  @memo		ratio为0时清除残余滤波值
+  **/
+
 static uint8_t Motor_ReadPot(float alpha)
 {
     const int16_t raw = AD_GetValue(POT);
@@ -258,6 +335,13 @@ static uint8_t Motor_ReadPot(float alpha)
         pot_ratio = 0.0f;
     return 1;
 }
+
+/**
+  *  @brief		处理按键并判断是否启动
+  *  @param		input: 当前输入测量
+  *  @retval	1=请求启动, 0=无请求
+  *  @memo		要求转子静止且无过流
+  **/
 
 static uint8_t Motor_KeyTask(const MOTOR_INPUT *input)
 {
@@ -327,6 +411,13 @@ static uint8_t Motor_KeyTask(const MOTOR_INPUT *input)
     return 1U;
 }
 
+/**
+  *  @brief		按当前模式和方向启动电机
+  *  @param		input: 当前输入测量
+  *  @retval	无
+  *  @memo		会清零并重建drive状态
+  **/
+
 static void Motor_Start(const MOTOR_INPUT *input)
 {
     const int8_t direction = drive.direction;
@@ -353,6 +444,13 @@ static void Motor_Start(const MOTOR_INPUT *input)
     LED_Set(BLUE);
 }
 
+/**
+  *  @brief		停止电机并清除运行状态
+  *  @param		无
+  *  @retval	无
+  *  @memo		关闭PWM输出
+  **/
+
 static void Motor_Stop(void)
 {
     PWM_SetZeroVector();
@@ -361,6 +459,13 @@ static void Motor_Stop(void)
     LED_Set(WHITE);
 }
 
+
+/**
+  *  @brief		按当前模式执行三环控制
+  *  @param		input: 当前输入测量
+  *  @retval	无
+  *  @memo		故障时进入保护状态
+  **/
 
 static void Motor_RunMode(const MOTOR_INPUT *input)
 {
@@ -442,6 +547,13 @@ void MotorAPP_Get_VOFA_Data(MOTOR_VOFA_DATA *out)
     __set_PRIMASK(primask);
 }
 
+/**
+  *  @brief		初始化电机应用与TIM5时基
+  *  @param		无
+  *  @retval	无
+  *  @memo		会阻塞校准电流零点
+  **/
+
 void MotorApp_Init(void)
 {
     PWM_SetZeroVector();
@@ -457,6 +569,13 @@ void MotorApp_Init(void)
     drive.mode = MOTOR_MODE_CURRENT;
     CalibrateCurrentOffset();
 }
+
+/**
+  *  @brief		ADC采样完成回调与FOC主流程
+  *  @param		sample: ADC注入采样结果
+  *  @retval	无
+  *  @memo		在ADC中断中调用
+  **/
 
 void MotorApp_Update(const ADC_CURRENT_SAMPLE *sample)
 {

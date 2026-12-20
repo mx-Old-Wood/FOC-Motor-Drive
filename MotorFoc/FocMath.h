@@ -5,15 +5,15 @@
 #include "arm_math.h"
 #include <stdint.h>
 
-#define FOC_PI                          (3.141592654f)
-#define FOC_TWO_PI                      (FOC_PI * 2.0f)
-#define FOC_HALF_PI                     (FOC_PI * 0.5f)
+#define FOC_PI                          (3.141592654f)          // π
+#define FOC_TWO_PI                      (FOC_PI * 2.0f)         // 2π
+#define FOC_HALF_PI                     (FOC_PI * 0.5f)         // 0.5π
 
 typedef struct
 {
-    float Iu;           // 三相电流A
-    float Iv;           // 三相电流B
-    float Iw;           // 三相电路C
+    float Iu;           // U相电流(A)
+    float Iv;           // V相电流(A)
+    float Iw;           // W相电流(A)
     float Alpha;        // 二相静止坐标系 Alpha 轴
     float Beta;         // 二相静止坐标系 Beta 轴
 } Clarke, *M_Clarke;            
@@ -23,8 +23,8 @@ typedef struct
     float Alpha;        // 二相静止坐标系 Alpha 轴
     float Beta;         // 二相静止坐标系 Beta 轴
     float Theta;        // 电机电角度
-    float Ds;           // 电机二相旋转坐标系下的d轴电压
-    float Qs;           // 电机二相旋转坐标系下的q轴电压
+    float Ds;           // 电机二相旋转坐标系下的d轴电流
+    float Qs;           // 电机二相旋转坐标系下的q轴电流
 } Park, *M_Park;
 
 typedef struct
@@ -32,8 +32,8 @@ typedef struct
 	float Alpha;        // 二相静止坐标系 Alpha 轴
 	float Beta;	        // 二相静止坐标系 Beta 轴
 	float Theta;        // 电机电角度
-	float Ds;	        // 电机二相旋转坐标系下的d轴电流
-	float Qs;	        // 电机二相旋转坐标系下的q轴电流
+	float Ds;	        // 电机二相旋转坐标系下的d轴电压
+	float Qs;	        // 电机二相旋转坐标系下的q轴电压
 } IPark, *M_IPark;
 
 typedef struct 
